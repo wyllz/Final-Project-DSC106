@@ -7,7 +7,7 @@ function LeasePlaza(data) {
   const scoreEl = root.querySelector(".score");
   const adjEl = root.querySelector(".cuisine-adj");
   const bucket = (r) => (r.past.length === 0 ? 0 : r.past.length === 1 ? 1 : 2);
-  let deck, idx, results, answered, redraw = () => {};
+  let deck, idx, results, answered, slots, redraw = () => {};
 
   function pool() {
     const c = Story.cuisine;
@@ -22,6 +22,8 @@ function LeasePlaza(data) {
     const fresh = shuffled.filter((r) => r.past.length === 0);
     const haunted = shuffled.filter((r) => r.past.length > 0);
     deck = d3.shuffle([fresh[0], ...haunted.slice(0, ROUNDS - 1)]);
+    // every round's timeline gets the same number of rows, so the card stays one size for the whole game
+    slots = Math.max(3, d3.max(deck, (r) => r.past.length) + 1);
     idx = 0; results = [];
     renderRound();
   }
@@ -55,26 +57,46 @@ function LeasePlaza(data) {
     const article = /^[AEIOU]/i.test(cuisine) ? "an" : "a";
     card.append("div").attr("class", "lease-q")
       .text(`${r.name}, ${article} ${cuisine}, moves in around ${yr(r.first)}. Will it still be open in 2022?`);
-    const actions = card.append("div").attr("class", "lease-actions");
+    // The answer and the result share one spot: the result is laid out (hidden) from the start, so the card is
+    // already as tall as it will get, and answering swaps the buttons for the result without moving anything.
+    const slot = card.append("div").attr("class", "lease-answer");
+    const actions = slot.append("div").attr("class", "lease-actions ask");
     actions.append("button").attr("class", "btn blue").text("It'll survive").on("click", () => answer(true));
     actions.append("button").attr("class", "btn orange").text("It's doomed").on("click", () => answer(false));
-    const verdict = card.append("div").attr("class", "verdict");
+    const result = slot.append("div").attr("class", "lease-result");
+    const verdict = result.append("div").attr("class", "verdict").html(verdictHTML(true));
+    const next = result.append("div").attr("class", "lease-actions").append("button").attr("class", "btn")
+      .text(idx + 1 < ROUNDS ? "Next storefront →" : "See what the street remembers →")
+      .on("click", () => { idx++; idx < ROUNDS ? renderRound() : showFinale(); });
+
+    function verdictHTML(correct) {
+      const rate = data.rates[bucket(r)];
+      const who = bucket(r) === 0 ? "at a fresh address" : bucket(r) === 1 ? "after exactly one failed tenant" : "after two or more failed tenants";
+      return `<span class="${correct ? "hit" : "miss"}">${correct ? "Called it." : "Nope."}</span>
+        ${r.name} ${r.open ? "is still open" : `closed in ${yr(r.last)}`}.
+        Across <b>${comma(rate.n)}</b> independent restaurants that opened ${who}, <b>${pct(rate.rate)}</b> survived.`;
+    }
 
     function drawTimeline(animate) {
       const rows = [...r.past.map((p) => ({ ...p, past: true })), { name: r.name, first: r.first, last: r.last, past: false }];
       const { w } = chartSize(chartBox);
-      const narrow = w < 560, lw = narrow ? 120 : 220, rh = 30, h = rows.length * rh + 30;
+      const narrow = w < 560, lw = narrow ? 120 : 220, rh = 30, h = slots * rh + 30;
+      const top = (slots - rows.length) * rh;                     // rows sit on the axis; empty rows stay above them
       const x = d3.scaleLinear([Math.min(d3.min(rows, (d) => d.first), r.first - 1) - 0.3, 2022.4], [lw, w - (narrow ? 64 : 80)]);
       const svg = d3.select(chartBox).selectAll("svg").data([0]).join("svg").style("margin-top", "6px");
       svg.selectAll("*").remove();
       svg.attr("viewBox", [0, 0, w, h]).attr("width", w).attr("height", h);
-      svg.append("g").attr("class", "grid").attr("transform", `translate(0,${rows.length * rh})`)
-        .call(d3.axisBottom(x).ticks(narrow ? 4 : 6).tickFormat("").tickSize(-rows.length * rh));
-      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${rows.length * rh + 2})`)
+      svg.append("g").attr("class", "grid").attr("transform", `translate(0,${slots * rh})`)
+        .call(d3.axisBottom(x).ticks(narrow ? 4 : 6).tickFormat("").tickSize(-slots * rh));
+      svg.append("g").attr("class", "axis").attr("transform", `translate(0,${slots * rh + 2})`)
         .call(d3.axisBottom(x).ticks(narrow ? 4 : 6).tickFormat(d3.format("d")).tickSize(0).tickPadding(8))
         .call((g) => g.select(".domain").remove());
       const maxChars = narrow ? 14 : 24;
-      const g = svg.selectAll("g.row").data(rows).join("g").attr("class", "row").attr("transform", (d, i) => `translate(0,${i * rh})`);
+      if (!r.past.length) {
+        svg.append("text").attr("x", (lw + x.range()[1]) / 2).attr("y", top / 2 + 4).attr("text-anchor", "middle")
+          .attr("font-size", 12.5).attr("fill", C.muted).text("No earlier restaurants at this address");
+      }
+      const g = svg.selectAll("g.row").data(rows).join("g").attr("class", "row").attr("transform", (d, i) => `translate(0,${top + i * rh})`);
       g.append("text").attr("x", lw - 10).attr("y", rh / 2 + 4).attr("text-anchor", "end").attr("font-size", 13)
         .attr("font-weight", (d) => (d.past ? 400 : 750)).attr("fill", (d) => (d.past ? C.ink2 : C.ink))
         .text((d) => (d.past ? "" : "NEW: ") + (d.name.length > maxChars ? d.name.slice(0, maxChars - 1) + "…" : d.name));
@@ -110,15 +132,10 @@ function LeasePlaza(data) {
       const correct = saysSurvive === !!r.open;
       results.push({ correct, bucket: bucket(r), open: r.open });
       drawTimeline(true);
-      const rate = data.rates[bucket(r)];
-      const who = bucket(r) === 0 ? "at a fresh address" : bucket(r) === 1 ? "after exactly one failed tenant" : "after two or more failed tenants";
-      verdict.html(`<span class="${correct ? "hit" : "miss"}">${correct ? "Called it." : "Nope."}</span>
-        ${r.name} ${r.open ? "is still open" : `closed in ${yr(r.last)}`}.
-        Across <b>${comma(rate.n)}</b> independent restaurants that opened ${who}, <b>${pct(rate.rate)}</b> survived.`);
+      verdict.html(verdictHTML(correct));
+      card.classed("answered", true);
+      next.node().focus({ preventScroll: true });                // the clicked button just disappeared
       renderPips();
-      card.append("div").attr("class", "lease-actions").style("margin-top", "12px")
-        .append("button").attr("class", "btn").text(idx + 1 < ROUNDS ? "Next storefront →" : "See what the street remembers →")
-        .on("click", () => { idx++; idx < ROUNDS ? renderRound() : showFinale(); });
     }
 
     drawTimeline(true);
@@ -131,6 +148,7 @@ function LeasePlaza(data) {
     const score = results.filter((r) => r.correct).length;
     Story.lease = { score, total: ROUNDS };
     Story.emit("lease");
+    const roundH = body.offsetHeight;
     body.innerHTML = "";
     const fin = d3.select(body);
     fin.append("h3").style("margin", "0 0 4px").text(`You called ${score} of ${ROUNDS} storefronts.`);
@@ -140,10 +158,14 @@ function LeasePlaza(data) {
     fin.append("div").attr("class", "readout").html(
       `Each failed tenant before you goes with roughly <b>6–12 points</b> lower odds for the next restaurant. That's a bigger gap than
        the real rival effect (about 2 points).`);
-    fin.append("div").attr("class", "controls").append("button").attr("class", "btn secondary").text("Play again").on("click", newGame);
+    fin.append("div").attr("class", "controls").append("button").attr("class", "btn secondary").text("Play again")
+      .on("click", () => { newGame(); Walk.refit(root); });
+    // size the chart to the room the rounds already took, so the plaza doesn't grow at the end (within limits)
+    const room = roundH - body.offsetHeight;
 
     function drawFinale(animate) {
-      const { w, h } = chartSize(chartBox, { aspect: 0.4, min: 260, max: 360 });
+      const size = chartSize(chartBox, { aspect: 0.4, min: 260, max: 360 });
+      const { w } = size, h = size.fs ? size.h : Math.round(Math.max(240, Math.min(360, room)));
       const m = { t: 40, r: 16, b: 46, l: 50 };
       const svg = d3.select(chartBox).selectAll("svg").data([0]).join("svg");
       svg.selectAll("*").remove();

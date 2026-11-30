@@ -181,7 +181,14 @@ svg text { font-family: inherit; }
 .lease-card .haunt { color: var(--ink2); font-size: .92rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; min-height: 24px; }
 .lease-q { font-size: 1.05rem; font-weight: 650; margin: 12px 0 10px; }
 .lease-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.verdict { font-size: 1.02rem; margin-top: 12px; }
+.verdict { font-size: 1.02rem; }
+/* the buttons and the result share one grid cell, so the card is the same height before and after answering */
+.lease-answer { display: grid; }
+.lease-answer > * { grid-area: 1 / 1; align-self: start; }
+.lease-result { visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s; }
+.lease-result .lease-actions { margin-top: 12px; }
+.lease-card.answered .ask { visibility: hidden; }
+.lease-card.answered .lease-result { visibility: visible; opacity: 1; transition: opacity .25s; }
 .verdict .hit { font-weight: 800; }
 .verdict .miss { font-weight: 800; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }

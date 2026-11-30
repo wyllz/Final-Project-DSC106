@@ -3,6 +3,7 @@
 // ANCHOR (60%) of the viewport, so scrolling moves them forward and they stop when you stop.
 const Walk = (() => {
   const ANCHOR = 0.6;
+  const PAD = 300;      // the walkway meets each plaza at most this far below its top, so a plaza growing at the bottom never moves it
   const world = document.getElementById("world");
   const content = world.querySelector(".content");
   const layer = d3.select("#path-layer");
@@ -51,7 +52,7 @@ const Walk = (() => {
         st.lane = { l: 0, r: W };
         if (st.id === "start") { st.my = r.b - 40; pts.push([laneX0, st.my]); }
         else if (st.id === "p-end") { st.my = r.t - 44; pts.push([laneX0, st.my]); }
-        else { st.my = r.t + r.h * 0.45; pts.push([laneX0, r.t], [laneX0 + 4, st.my], [laneX0, r.b]); }
+        else { st.my = r.t + Math.min(r.h * 0.45, PAD); pts.push([laneX0, r.t], [laneX0 + 4, st.my], [laneX0, r.b]); }
         return;
       }
       if (st.id === "start") {
@@ -65,7 +66,7 @@ const Walk = (() => {
         const laneL = left ? r.r : inner.l, laneR = left ? inner.r : r.l;
         const laneX = (laneL + laneR) / 2;
         const edgeX = left ? r.r + 46 : r.l - 46;
-        st.my = r.t + r.h * 0.45;
+        st.my = r.t + Math.min(r.h * 0.45, PAD);
         st.lane = { l: laneL + 8, r: laneR - 8 };
         pts.push([laneX, r.t - 30], [edgeX, st.my], [laneX, r.b + 30]);
         pads.push({ x: edgeX, y: st.my, edge: left ? r.r : r.l });
@@ -286,15 +287,41 @@ const Walk = (() => {
   let pending = null;
   function rebuildSoon() { clearTimeout(pending); pending = setTimeout(build, 120); }
 
+  // ---------- plazas only grow ----------
+  // Answering a question or stepping through a game changes how tall a plaza's content is. If the plaza followed
+  // it up and down, every station below would shift and the path would be redrawn on every click. So each stage
+  // keeps the tallest height it has had at this width; it starts over only when the width changes (text and
+  // charts reflow) or a game restarts (refit).
+  const refits = new Map();
+  function holdHeights() {
+    document.querySelectorAll(".plaza .stage").forEach((stage) => {
+      let w = 0, max = 0;
+      const height = () => Math.ceil(stage.getBoundingClientRect().height);   // round up: text can be fractions of a pixel tall
+      const set = (h) => { max = h; stage.style.minHeight = `${h}px`; };
+      const fit = () => { if (inFullscreen(stage)) return; stage.style.minHeight = ""; set(height()); };
+      const refit = () => { fit(); requestAnimationFrame(() => requestAnimationFrame(fit)); };  // again once charts redraw
+      refits.set(stage, refit);
+      new ResizeObserver(() => {
+        if (inFullscreen(stage)) { w = 0; return; }                // sized for the overlay: measure again on return
+        if (stage.clientWidth !== w) { w = stage.clientWidth; refit(); }
+        else if (height() > max) set(height());
+      }).observe(stage);
+    });
+  }
+
   return {
     addTrigger(el, fn) { triggers.push({ el, fn, fired: false, y: Infinity }); },
+    // let a plaza shrink back to fit its content (call when its content starts over, like "Play again")
+    refit(el) { const stage = el.closest(".plaza")?.querySelector(".stage"); refits.get(stage)?.(); },
     start() {
       walker = buildWalker();
       buildMinimap();
       updateSign();
+      holdHeights();
       build();
       ["cuisine", "guess", "lease", "bust"].forEach((ev) => Story.on(ev, () => { updateSign(); setBubble(true); }));
-      new ResizeObserver(rebuildSoon).observe(content);
+      // redraw in the same frame the page changes, so the path never lags behind the plazas
+      new ResizeObserver(() => { if (!Fullscreen.isOpen()) build(); }).observe(content);
       window.addEventListener("resize", rebuildSoon);
       requestAnimationFrame(frame);
     },
