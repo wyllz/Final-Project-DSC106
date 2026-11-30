@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Would You Open Next to a Rival?</title>
+  <link rel="stylesheet" href="walk.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+</head>
+<body>
+<div id="world">
+  <svg id="path-layer" aria-hidden="true"></svg>
+  <div id="bubble" aria-hidden="true"><span></span></div>
+
+  <div class="content">
+    <!-- Trailhead: the hook -->
+    <header class="station trailhead" id="start" data-side="center" data-title="Start">
+      <div class="kicker">DSC 106 Final Project · walking-path prototype</div>
+      <h1>Would you open your restaurant next to a rival?</h1>
+      <p class="lede">Restaurants of the same cuisine cluster on the same blocks, yet everyone "knows" a competitor next door
+        is bad for business. Walk down the street with our chef and test that idea against the Yelp Open Dataset.</p>
+      <div class="picker">
+        <div class="picker-q">First, what are you cooking?</div>
+        <div class="chips" role="group" aria-label="Choose a cuisine"></div>
+      </div>
+      <div class="scroll-cue">Scroll to start walking ↓</div>
+    </header>
+
+    <!-- Plaza 1: AND -->
+    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 1 · And…</div>
+          <h2>Everyone says a rival nearby hurts. How much?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">We gave you the first point: <b>69%</b> of independent restaurants with no same-cuisine rival within
+          200 m were still open in 2022. Draw what happens as rivals pile up.</p>
+        <div class="chart"></div>
+        <div class="controls">
+          <button class="btn reveal" disabled>Show me the data</button>
+          <button class="btn secondary reset">Start over</button>
+        </div>
+        <div class="readout"></div>
+      </div>
+    </section>
+
+    <!-- Ghost street: the turn to BUT -->
+    <section class="station street" id="street" data-side="center" data-title="Ghost street">
+      <div class="street-rows"></div>
+    </section>
+
+    <!-- Plaza 2: BUT -->
+    <section class="station plaza" id="p-ghost" data-side="right" data-title="Plaza 2 · What's a ghost?">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 2 · But…</div>
+          <h2>What's a ghost?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">One storefront, three restaurants over twelve years. Watch how the naive rival count goes wrong.</p>
+        <div class="chart"></div>
+        <p class="caption"></p>
+        <div class="steps">
+          <button class="step-dot" data-step="0" aria-label="Step 1">1</button>
+          <button class="step-dot" data-step="1" aria-label="Step 2">2</button>
+          <button class="step-dot" data-step="2" aria-label="Step 3">3</button>
+          <button class="btn secondary next" style="margin-left:6px">Next →</button>
+        </div>
+        <p class="note">Illustrative example. In the real data, we estimate each restaurant's open years from its first and
+          last Yelp review.</p>
+      </div>
+    </section>
+
+    <!-- Plaza 3: THEREFORE (part 1) -->
+    <section class="station plaza" id="p-bust" data-side="left" data-title="Plaza 3 · Bust the ghosts">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 3 · Therefore…</div>
+          <h2>Count only rivals that were actually open</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">Here's the raw data again, with your guess. Now remove every "rival" that was never open at the same
+          time as the restaurant it supposedly competed with.</p>
+        <div class="legend">
+          <span><i style="border-color:var(--orange)"></i>Raw count (ghosts included)</span>
+          <span><i style="border-color:var(--blue)"></i>Only rivals open at the same time</span>
+          <span><i class="dot"></i>Your guess</span>
+          <span><i class="ci"></i>95% interval</span>
+        </div>
+        <div class="chart"></div>
+        <div class="controls">
+          <button class="btn orange toggle">Remove the ghosts</button>
+        </div>
+        <div class="readout"></div>
+      </div>
+    </section>
+
+    <!-- Plaza 4: THEREFORE (part 2) -->
+    <section class="station plaza" id="p-lease" data-side="right" data-title="Plaza 4 · Sign the lease?">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 4 · So what does matter?</div>
+          <h2>Would you sign the lease?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">Five real <span class="cuisine-adj"></span>storefronts. Each shows the restaurants that already died at
+          that address, then a new tenant moves in. Will it still be open in 2022?</p>
+        <div class="lease-top">
+          <div class="pips"></div>
+          <div class="score"></div>
+        </div>
+        <div class="lease-body"></div>
+      </div>
+    </section>
+
+    <!-- End plaza: the takeaway -->
+    <section class="station plaza end" id="p-end" data-side="center" data-title="Takeaway">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">The end of the street</div>
+          <h2>Pick the address, not the neighbors</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="headline"></p>
+        <div class="chart"></div>
+        <div class="end-text"></div>
+        <div class="controls">
+          <button class="btn secondary again">Walk it again ↑</button>
+        </div>
+        <div class="video-slot">Demo video goes here (YouTube embed, 2 minutes max)</div>
+      </div>
+    </section>
+
+    <footer class="notes">
+      Source: Yelp Open Dataset (Jan 2022 snapshot). Independent restaurant = name with fewer than 5 locations in the data;
+      rival = same primary cuisine within 200 m. Survival = still open in Jan 2022. Open years are estimated from first and
+      last reviews. These are correlations, not causal effects.
+    </footer>
+  </div>
+</div>
+
+<nav id="minimap" aria-label="Jump to a stop on the path"></nav>
+
+<div id="fs-overlay" hidden role="dialog" aria-modal="true" aria-label="Full-screen view">
+  <div class="fs-frame">
+    <div class="fs-bar">
+      <div class="fs-title"></div>
+      <button class="btn secondary fs-close">Close ✕</button>
+    </div>
+    <div class="fs-body"></div>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/rates.js"></script>
+<script src="js/ghost.js"></script>
+<script src="js/lease.js"></script>
+<script src="js/street.js"></script>
+<script src="js/end.js"></script>
+<script src="js/walk.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
