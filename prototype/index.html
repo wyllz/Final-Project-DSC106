@@ -11,11 +11,13 @@
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 </head>
 <body data-phase="day">
-<!-- The sky behind everything: day at the start, dusk on the ghost street, dawn once the ghosts are gone. -->
+<!-- The sky behind everything. The sun crosses it and sets by the ghost street (dusk); the moon crosses it and sets
+     once the ghosts are gone (dawn); a new sun climbs to noon by the chef's shop (day). -->
 <div id="sky" data-phase="day" aria-hidden="true">
-  <div class="day"><i class="sun"></i></div>
-  <div class="dusk"><i class="stars"></i><i class="moon"></i></div>
-  <div class="dawn"><i class="sunrise"></i></div>
+  <div class="day"></div>
+  <div class="dusk"><i class="stars"></i></div>
+  <div class="dawn"></div>
+  <i class="sun"></i><i class="moon"></i>
 </div>
 <div id="world">
   <svg id="path-layer" aria-hidden="true"></svg>
@@ -37,7 +39,7 @@
     </header>
 
     <!-- Plaza 1: AND -->
-    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess" data-theme="chalk">
+    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess" data-theme="whiteboard">
       <div class="plaza-head">
         <div>
           <div class="kicker">Plaza 1 · And…</div>

@@ -26,8 +26,10 @@ function rateFrame(svg, { labels, w, h, domain, xTitle, mr, T, dist }) {
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`)
     .call(d3.axisBottom(x).tickSize(0).tickPadding(10))
     .call((g) => g.select(".domain").attr("stroke", T.axis));
-  svg.append("text").attr("class", "axis-title").attr("x", (m.l + w - m.r) / 2).attr("y", h - 12)
+  const xt = svg.append("text").attr("class", "axis-title").attr("x", (m.l + w - m.r) / 2).attr("y", h - 12)
     .attr("text-anchor", "middle").text(xTitle);
+  const len = xt.node().getComputedTextLength();               // keep a long title inside the chart on small screens
+  if (len) xt.attr("x", Math.max(len / 2 + 2, Math.min(w - len / 2 - 2, (m.l + w - m.r) / 2)));
   svg.append("text").attr("class", "axis-title").attr("x", 4).attr("y", 16).text("Share still open in 2022");
   const line = d3.line().defined((d) => d != null).x((d, i) => xs[i]).y((d) => y(d));
   return { m, x, y, xs, line, narrow, w, h, labels, domain, T, dist };
@@ -127,7 +129,8 @@ function GuessPlaza(rivals) {
     const T = themeOf(box);
     const { w, h } = chartSize(box, { aspect: 0.5, min: 300, max: 430 });
     const wide = w >= 560;
-    F = rateFrame(svg, { labels, w, h, domain: DOMAIN, xTitle: "Same-cuisine restaurants listed within 200 m",
+    F = rateFrame(svg, { labels, w, h, domain: DOMAIN,
+      xTitle: w < 420 ? "Same-cuisine rivals listed within 200 m" : "Same-cuisine restaurants listed within 200 m",
       mr: wide ? 220 : 92, T, dist: "200 m" });
     const g = svg.append("g");
     layers = { hint: g.append("g"), truth: g.append("g"), guess: g.append("g"), labels: g.append("g") };
@@ -164,7 +167,7 @@ function GuessPlaza(rivals) {
     layers.hint.append("rect").attr("x", F.xs[0] + 18).attr("y", F.m.t).attr("width", F.xs[n - 1] + 26 - F.xs[0] - 18)
       .attr("height", F.h - F.m.t - F.m.b).attr("rx", 10).attr("fill", "none").attr("stroke", T.axis)
       .attr("stroke-dasharray", "4 4");
-    layers.hint.append("text").attr("class", "chalk-hint").attr("x", cx).attr("y", F.y(0.82)).attr("text-anchor", "middle")
+    layers.hint.append("text").attr("class", "board-hint").attr("x", cx).attr("y", F.y(0.82)).attr("text-anchor", "middle")
       .attr("fill", T.ink).attr("font-weight", 700).attr("font-size", F.narrow ? 15 : 19)
       .text(F.w < 420 ? "✎ Drag here to draw" : "✎  Drag across here to draw your guess");
     if (F.w >= 420) layers.hint.append("text").attr("x", cx).attr("y", F.y(0.82) + 22).attr("text-anchor", "middle")

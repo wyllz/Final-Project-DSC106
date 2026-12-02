@@ -66,7 +66,7 @@ function showTip(event, html) {
 }
 function hideTip() { tooltip.style("opacity", 0); }
 
-// ---- colors of the plaza a chart sits in (the chalkboard is dark), read from its CSS variables ----
+// ---- colors of the plaza a chart sits in (each plaza has its own look), read from its CSS variables ----
 function themeOf(el) {
   const cs = getComputedStyle(el);
   const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;

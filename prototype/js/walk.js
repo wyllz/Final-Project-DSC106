@@ -15,8 +15,8 @@ const Walk = (() => {
   const triggers = [];
   const gPath = layer.append("g"), gDecor = layer.append("g").attr("class", "decor");
   const gShop = layer.append("g").attr("class", "chef-shop"), gWalker = layer.append("g");
-  const sky = document.getElementById("sky");
-  let shopAt = null, shopOpen = false, skyPhase = "day";
+  const sky = document.getElementById("sky"), sunEl = sky.querySelector(".sun"), moonEl = sky.querySelector(".moon");
+  let shopAt = null, shopOpen = false, skyPhase = "day", skyT = null, skyKey = "", skySlowUntil = 0;
   let X = null, Y = null, N = 0, startY = 0, endY = 0, trail = null, trailStep = 3;
   let cur = null, lastX = null, lastY = null, lastT = 0, phase = 0, amp = 0, facing = 1, lastMove = 0;
   let zone = null, bubbleKey = "", bubbleTimer = null, walker, marker;
@@ -192,17 +192,55 @@ const Walk = (() => {
   }
 
   // ---------- the sky: day, dusk on the ghost street, dawn once the ghosts are removed ----------
-  function setSky() {
+  // ---------- the sky ----------
+  // One clock, skyT, moves the sun and moon along an arc (up from the left horizon, over, down to the right):
+  //   0-1  the day's sun, already past noon at the top of the page, sets by the time the ghost street starts -> dusk
+  //   1-2  the moon crosses the night; it sets when the ghosts are removed (or at Plaza 4 at the latest) -> dawn
+  //   2-2.71 a new sun rises from the left horizon (dawn), and once it's well up it's day again by the chef's shop
+  // The scene only changes when a body reaches the horizon.
+  function skyTarget() {
     const at = (id) => stations.find((st) => st.id === id);
     const street = at("street"), bust = at("p-bust"), lease = at("p-lease"), end = at("p-end");
-    let p = "day";
-    if (cur >= street.r.t - window.innerHeight * 0.25) p = "dusk";
-    if (cur >= bust.r.t - 60) p = Story.busted || cur >= lease.r.t - 60 ? "dawn" : "dusk";
-    if (cur >= end.r.t - 420) p = "day";
-    if (p === skyPhase) return;
-    skyPhase = p;
-    sky.dataset.phase = p;
-    document.body.dataset.phase = p;
+    const prog = (a, b) => Math.max(0, Math.min(1, (cur - a) / Math.max(1, b - a)));
+    const duskAt = street.r.t - window.innerHeight * 0.25, dawnAt = bust.r.t - 60, lastNight = lease.r.t - 60;
+    if (cur < duskAt) return 0.78 + 0.22 * prog(startY, duskAt);
+    const morning = (Story.busted && cur >= dawnAt) || cur >= lastNight;
+    // the moon peaks over the ghost street, then hangs low in the west while the reader is in Plaza 3
+    if (!morning) return 1 + d3.scaleLinear([duskAt, dawnAt, bust.r.b, lastNight], [0, 0.7, 0.8, 1]).clamp(true)(cur);
+    // rise from wherever the night ended, stay low in the east (beside the road) through Plaza 4, then climb over
+    // the top and end up high in the west, above the end card and right of the shop, as the chef gets there
+    const from = Story.busted ? dawnAt : lastNight;
+    return 2 + d3.scaleLinear([from, lease.r.b, end.r.t - 60], [0, 0.18, 0.71]).clamp(true)(cur);
+  }
+  function setSky(dt) {
+    const target = skyTarget();
+    if (skyT == null || REDUCED) skyT = target;
+    else {                // ease toward the target, never faster than ~1 arc per second (slower right after the ghost toggle)
+      const cap = (performance.now() < skySlowUntil ? 0.22 : 1.1) * dt / 1000;
+      skyT += Math.max(-cap, Math.min(cap, (target - skyT) * (1 - Math.exp(-dt / 600))));
+    }
+    if (Math.abs(target - skyT) < 0.0005) skyT = target;
+    const T = skyT;
+    const p = T < 1 ? "day" : T < 2 ? "dusk" : T < 2.35 ? "dawn" : "day";      // dawn until the new sun is well up
+    if (p !== skyPhase) {
+      skyPhase = p;
+      sky.dataset.phase = p;
+      document.body.dataset.phase = p;
+    }
+    const W = window.innerWidth, H = window.innerHeight, key = `${T.toFixed(4)}|${W}|${H}`;
+    if (key === skyKey) return;
+    skyKey = key;
+    // u: 0 = left horizon, 0.5 = top of the arc, 1 = right horizon (just below the bottom edge, so it's out of sight)
+    const place = (el, u, R, glow) => {                             // glow: how far its halo reaches past its edge
+      const top = H * 0.11, x = W * (-0.02 + 1.04 * u), y = top + (H + R + glow + 6 - top) * (2 * u - 1) ** 2;
+      el.style.transform = `translate(${x - R}px, ${y - R}px)`;
+    };
+    const sunU = T < 1 ? T : T < 2 ? 1 : T - 2, moonU = T < 1 ? 0 : T < 2 ? T - 1 : 1;
+    place(sunEl, sunU, 35, 92);
+    place(moonEl, moonU, 29, 42);
+    const high = 1 - (2 * sunU - 1) ** 2;                             // 0 on the horizon, 1 at the top
+    sunEl.style.setProperty("--c", d3.interpolateRgb("#ffa96b", "#fbdc84")(Math.min(1, high * 1.8)));
+    sky.style.setProperty("--low", T < 1 ? Math.max(0, (T - 0.9) / 0.1).toFixed(3) : 0);   // warm glow as the sun sets
   }
 
   // ---------- the chef ----------
@@ -331,7 +369,7 @@ const Walk = (() => {
       shopOpen = atShop; gShop.classed("open", atShop);
       walker.tag.transition().duration(300).attr("opacity", atShop ? 0 : 1);   // the shop's plaque takes over
     }
-    setSky();
+    setSky(dt);
 
     stations.forEach((st) => {
       if (!st.arrived && cur >= st.r.t + 40) { st.arrived = true; Story.emit(`arrive:${st.id}`); }
@@ -394,6 +432,7 @@ const Walk = (() => {
       build();
       ["cuisine", "guess", "lease", "bust", "shop"].forEach((ev) => Story.on(ev, () => { updateSign(); setBubble(true); }));
       ["cuisine", "shop"].forEach((ev) => Story.on(ev, drawShop));
+      Story.on("bust", () => { skySlowUntil = performance.now() + 2500; });   // let the moon visibly finish its arc
       // redraw in the same frame the page changes, so the path never lags behind the plazas
       new ResizeObserver(() => { if (!Fullscreen.isOpen()) build(); }).observe(content);
       window.addEventListener("resize", rebuildSoon);

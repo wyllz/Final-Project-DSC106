@@ -251,8 +251,8 @@ footer.notes { max-width: 920px; margin: 60px auto 80px; color: var(--muted); fo
 #sky > div { position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s ease; }
 #sky[data-phase="day"] .day, #sky[data-phase="dusk"] .dusk, #sky[data-phase="dawn"] .dawn { opacity: 1; }
 #sky .day { background: linear-gradient(#eef0ea 0%, #f6f4ee 45%, #f6f2e8 100%); }
-#sky .sun { position: absolute; right: 12%; top: 9%; width: 70px; height: 70px; border-radius: 50%;
-  background: #fbe7a6; box-shadow: 0 0 60px 30px rgba(251, 231, 166, .45); opacity: .7; }
+#sky .day::after { content: ""; position: absolute; inset: 0; opacity: var(--low, 0);             /* sunset glow */
+  background: linear-gradient(transparent 30%, rgba(244, 168, 116, .34) 100%); }
 #sky .dusk { background: linear-gradient(#141a35 0%, #252a52 45%, #4b3d63 85%, #6a4c68 100%); }
 #sky .stars { position: absolute; inset: 0 0 35% 0; opacity: .85;
   background-image:
@@ -262,11 +262,12 @@ footer.notes { max-width: 920px; margin: 60px auto 80px; color: var(--muted); fo
     radial-gradient(1.7px 1.7px at 86% 18%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 93% 40%, #fff 60%, transparent 62%),
     radial-gradient(1.3px 1.3px at 14% 52%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 44% 46%, #fff 60%, transparent 62%),
     radial-gradient(1.4px 1.4px at 58% 58%, #fff 60%, transparent 62%), radial-gradient(1.2px 1.2px at 80% 55%, #fff 60%, transparent 62%); }
-#sky .moon { position: absolute; right: 11%; top: 8%; width: 58px; height: 58px; border-radius: 50%;
-  box-shadow: inset -14px 6px 0 0 #f4efd9, 0 0 40px rgba(244, 239, 217, .18); }
 #sky .dawn { background: linear-gradient(#d9dbe8 0%, #f1dcd6 40%, #f9e4cf 75%, #f8ecdc 100%); }
-#sky .sunrise { position: absolute; left: 8%; bottom: -70px; width: 220px; height: 220px; border-radius: 50%;
-  background: radial-gradient(circle, #ffe7b3 0 45%, rgba(255, 220, 160, .55) 46%, rgba(255, 210, 150, 0) 70%); }
+/* the sun and moon ride an arc across the sky; walk.js places them from the scroll position */
+#sky .sun, #sky .moon { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform; transform: translate(-300px, -300px); }
+#sky .sun { --c: #fbdc84; width: 70px; height: 70px; background: var(--c); opacity: .85;
+  box-shadow: 0 0 60px 30px color-mix(in srgb, var(--c) 45%, transparent); }
+#sky .moon { width: 58px; height: 58px; box-shadow: inset -14px 6px 0 0 #f4efd9, 0 0 40px rgba(244, 239, 217, .18); }
 
 /* text that sits straight on the sky turns light at dusk */
 .street { transition: color 1.2s; }
@@ -288,22 +289,42 @@ body[data-phase="dusk"] #minimap .rail { background: #6c6688; }
    Each plaza is a different place on the street. Blue and orange stay reserved for the data.
    ===================================================================================================== */
 
-/* Plaza 1: a café chalkboard */
-.plaza[data-theme="chalk"], .fs-frame[data-theme="chalk"] {
-  --surface: #2c3a33; --surface-2: rgba(255, 255, 255, .07); --ink: #f3f0e6; --ink2: #cbd3c9; --muted: #a7b2a8;
-  --grid: rgba(255, 255, 255, .10); --axis: rgba(255, 255, 255, .34);
-  background: radial-gradient(ellipse at 25% 15%, rgba(255, 255, 255, .06), transparent 55%), #2c3a33; color: var(--ink);
+/* Plaza 1: an office whiteboard: brushed-aluminum frame, marker handwriting, a marker tray underneath */
+.plaza[data-theme="whiteboard"], .fs-frame[data-theme="whiteboard"] {
+  --surface: #fdfdfc; --surface-2: #f1f3f4; --ink2: #3b4046; --muted: #5d636a;
+  --grid: rgba(30, 40, 50, .08); --axis: rgba(30, 40, 50, .3);
+  background:
+    linear-gradient(112deg, transparent 0 40%, rgba(255, 255, 255, .95) 46%, transparent 54%),      /* glare */
+    radial-gradient(ellipse 170px 36px at 84% 90%, rgba(110, 120, 130, .07), transparent 70%),      /* half-erased smudges */
+    radial-gradient(ellipse 210px 44px at 10% 26%, rgba(110, 120, 130, .05), transparent 70%),
+    linear-gradient(180deg, #ffffff, #f3f5f6);
 }
-.plaza[data-theme="chalk"] { border: 12px solid #8a6744; border-radius: 14px;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25), inset 0 0 40px rgba(0, 0, 0, .25), 0 12px 30px rgba(40, 30, 20, .22); }
-.plaza[data-theme="chalk"].here { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25), inset 0 0 40px rgba(0, 0, 0, .25), 0 0 0 6px rgba(138, 103, 68, .18), 0 16px 40px rgba(40, 30, 20, .28); }
-.plaza[data-theme="chalk"] h2, .fs-frame[data-theme="chalk"] .fs-title { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 2.3rem; font-weight: 700; line-height: 1.05; }
-[data-theme="chalk"] .kicker { color: var(--muted); }
-[data-theme="chalk"] .btn { background: var(--ink); color: #22302a; }
-[data-theme="chalk"] .btn.secondary { background: transparent; color: var(--ink); border-color: var(--axis); }
-[data-theme="chalk"] .fs-btn { background: transparent; }
-[data-theme="chalk"] .chalk-hint { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 26px; }
-[data-theme="chalk"] .btn:focus-visible { outline-color: #f3f0e6; }
+.plaza[data-theme="whiteboard"] {
+  border: 10px solid transparent; border-radius: 10px;
+  background:
+    linear-gradient(112deg, transparent 0 40%, rgba(255, 255, 255, .95) 46%, transparent 54%) padding-box,
+    radial-gradient(ellipse 170px 36px at 84% 90%, rgba(110, 120, 130, .07), transparent 70%) padding-box,
+    radial-gradient(ellipse 210px 44px at 10% 26%, rgba(110, 120, 130, .05), transparent 70%) padding-box,
+    linear-gradient(180deg, #ffffff, #f3f5f6) padding-box,
+    linear-gradient(160deg, #eef0f2, #b4bbc2 28%, #f4f6f7 52%, #a6adb4 78%, #dde1e4) border-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), inset 0 3px 8px rgba(0, 0, 0, .06), 0 12px 30px rgba(40, 45, 55, .16);
+  margin-bottom: 24px;                                               /* room for the tray */
+}
+.plaza[data-theme="whiteboard"].here { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .10), inset 0 3px 8px rgba(0, 0, 0, .06),
+  0 0 0 6px rgba(120, 130, 140, .14), 0 16px 40px rgba(40, 45, 55, .22); }
+/* the tray: a black and a green marker, and an eraser */
+.plaza[data-theme="whiteboard"]::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -25px; height: 15px;
+  border-radius: 0 0 9px 9px; box-shadow: 0 4px 8px rgba(30, 35, 45, .18);
+  background:
+    linear-gradient(90deg, #111 0 26%, #2a2e33 26% 100%) 14% 2px / 64px 8px no-repeat,
+    linear-gradient(90deg, #2f6b4f 0 74%, #1f4a36 74% 100%) 30% 3px / 60px 8px no-repeat,
+    linear-gradient(#3a3e44 0 42%, #c4bdb0 42% 100%) 82% 0 / 74px 13px no-repeat,
+    linear-gradient(#d2d7db, #9da4ab); }
+.plaza[data-theme="whiteboard"] h2, .fs-frame[data-theme="whiteboard"] .fs-title {
+  font-family: "Caveat", "Comic Sans MS", cursive; font-size: 2.35rem; font-weight: 700; line-height: 1.08; color: #1d2126;
+  text-decoration: underline; text-decoration-color: rgba(255, 205, 40, .55); text-decoration-thickness: .32em;
+  text-underline-offset: -.14em; text-decoration-skip-ink: none; }                                  /* highlighter stroke */
+[data-theme="whiteboard"] .board-hint { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 26px; }
 
 /* Plaza 2: a storefront with a striped awning (the same taupe as the ghost street's shops) */
 .plaza[data-theme="awning"] { padding-top: 54px; overflow: hidden; }
