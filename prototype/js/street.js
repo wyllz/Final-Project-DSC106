@@ -5,7 +5,7 @@ function GhostStreet(leaseData) {
   const CAPS = [
     `<span class="big">But…</span>there's something the raw count can't see. Look at the storefronts on this street.`,
     `Storefronts turn over. A restaurant closes, a new one moves in, and <b>Yelp keeps the old listing</b>.`,
-    `So when we counted "rivals within 200 m", we also counted restaurants that had closed years before ours opened.`,
+    `So when we counted "rivals within 200 m", we also counted restaurants that had closed before ours opened, or opened after it was gone.`,
     `They never competed with anyone. They're ${ghostIconHTML(22)} <b>ghosts</b>.<br><span style="color:var(--ink2);font-size:.95rem">Hover one to see who it was.</span>`,
   ];
   // the four real storefronts with the longest histories (deterministic)
@@ -59,7 +59,7 @@ function drawShop(sel, r) {
   const tiers = ghosts.length > 3;
   const gap = Math.min(96, (W - 30) / ghosts.length);
   const gx0 = W / 2 - (gap * (ghosts.length - 1)) / 2;
-  const chars = Math.min(15, Math.floor(((tiers ? 2 : 1) * gap) / 6.6));
+  const chars = Math.min(15, Math.floor(((tiers ? 2 : 1) * gap) / 7.2));
   const gl = svg.append("g");
 
   let done = false;
@@ -76,11 +76,11 @@ function drawShop(sel, r) {
       drawGhost(g);
       g.transition().delay(dur(250 + i * 450)).duration(dur(1100)).ease(d3.easeCubicOut)
         .attr("opacity", 1).attr("transform", `translate(${tx},${ty}) scale(2.2)`);
-      gl.append("text").attr("x", tx).attr("y", ty + 30).attr("text-anchor", "middle").attr("font-size", 11)
-        .attr("fill", C.ink2).attr("opacity", 0).text(trunc(d.name, chars))
+      gl.append("text").attr("x", tx).attr("y", ty + 30).attr("text-anchor", "middle").attr("font-size", 12)
+        .style("fill", "var(--ink2)").attr("opacity", 0).text(trunc(d.name, chars))
         .transition().delay(dur(900 + i * 450)).duration(dur(400)).attr("opacity", 1);
-      gl.append("text").attr("x", tx).attr("y", ty + 44).attr("text-anchor", "middle").attr("font-size", 10.5)
-        .attr("fill", C.muted).attr("opacity", 0).text(`${yr(d.first)}–${String(yr(d.last)).slice(2)}`)
+      gl.append("text").attr("x", tx).attr("y", ty + 45).attr("text-anchor", "middle").attr("font-size", 11.5)
+        .style("fill", "var(--muted)").attr("opacity", 0).text(`${yr(d.first)}–${String(yr(d.last)).slice(2)}`)
         .transition().delay(dur(900 + i * 450)).duration(dur(400)).attr("opacity", 1);
     });
     if (!r.open) {

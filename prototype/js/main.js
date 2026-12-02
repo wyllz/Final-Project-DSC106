@@ -1,15 +1,17 @@
 // Load the data, set up every station, then start the walk.
 (async function () {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";   // a reload starts back at the trailhead
-  let guessData, leaseData;
+  let walk;
   try {
-    [guessData, leaseData] = await Promise.all([d3.json(`${DATA_DIR}guess.json`), d3.json(`${DATA_DIR}lease.json`)]);
+    walk = await d3.json(`${DATA_DIR}walk.json`);
   } catch (err) {
     document.querySelector(".scroll-cue").innerHTML =
       `Couldn't load the data (${err.message}). Serve the project folder with a local web server, not file://.`;
     return;
   }
-  Story.realDrop = ptsOf(guessData.matched[0].rate, guessData.matched[3].rate);
+  const at200 = walk.rivals.all["200"];
+  Story.rawDrop = Math.round(at200.naive.drop.d);
+  Story.realDrop = Math.round(at200.matched.drop.d);
 
   const chips = d3.select(".chips").selectAll("button").data(CUISINES).join("button")
     .attr("class", "chip").attr("aria-pressed", "false").text((d) => d.label)
@@ -19,12 +21,12 @@
       Story.emit("cuisine");
     });
 
-  GuessPlaza(guessData);
-  const rows = GhostStreet(leaseData);
+  GuessPlaza(walk.rivals);
+  const rows = GhostStreet(walk.lease);
   GhostPlaza();
-  BustPlaza(guessData);
-  LeasePlaza(leaseData);
-  EndPlaza(guessData, leaseData);
+  BustPlaza(walk.rivals);
+  LeasePlaza(walk.lease);
+  EndPlaza(walk);
   rows.forEach((r) => Walk.addTrigger(r.el, r.reveal));
   Walk.start();
 })();

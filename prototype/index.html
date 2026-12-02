@@ -4,10 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Would You Open Next to a Rival?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
   <link rel="stylesheet" href="walk.css">
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 </head>
-<body>
+<body data-phase="day">
+<!-- The sky behind everything: day at the start, dusk on the ghost street, dawn once the ghosts are gone. -->
+<div id="sky" data-phase="day" aria-hidden="true">
+  <div class="day"><i class="sun"></i></div>
+  <div class="dusk"><i class="stars"></i><i class="moon"></i></div>
+  <div class="dawn"><i class="sunrise"></i></div>
+</div>
 <div id="world">
   <svg id="path-layer" aria-hidden="true"></svg>
   <div id="bubble" aria-hidden="true"><span></span></div>
@@ -28,7 +37,7 @@
     </header>
 
     <!-- Plaza 1: AND -->
-    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess">
+    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess" data-theme="chalk">
       <div class="plaza-head">
         <div>
           <div class="kicker">Plaza 1 · And…</div>
@@ -37,8 +46,8 @@
         <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
       </div>
       <div class="stage">
-        <p class="sub">We gave you the first point: <b>69%</b> of independent restaurants with no same-cuisine rival within
-          200 m were still open in 2022. Draw what happens as rivals pile up.</p>
+        <p class="sub">Take every independent restaurant open on Jan 1, 2016. Of those with no same-cuisine rival listed
+          within 200 m, <b class="first-pt">…</b> were still open in 2022. That's your first point. Draw the rest.</p>
         <div class="chart"></div>
         <div class="controls">
           <button class="btn reveal" disabled>Show me the data</button>
@@ -54,7 +63,7 @@
     </section>
 
     <!-- Plaza 2: BUT -->
-    <section class="station plaza" id="p-ghost" data-side="right" data-title="Plaza 2 · What's a ghost?">
+    <section class="station plaza" id="p-ghost" data-side="right" data-title="Plaza 2 · What's a ghost?" data-theme="awning">
       <div class="plaza-head">
         <div>
           <div class="kicker">Plaza 2 · But…</div>
@@ -78,7 +87,7 @@
     </section>
 
     <!-- Plaza 3: THEREFORE (part 1) -->
-    <section class="station plaza" id="p-bust" data-side="left" data-title="Plaza 3 · Bust the ghosts">
+    <section class="station plaza" id="p-bust" data-side="left" data-title="Plaza 3 · Bust the ghosts" data-theme="clipboard">
       <div class="plaza-head">
         <div>
           <div class="kicker">Plaza 3 · Therefore…</div>
@@ -87,34 +96,46 @@
         <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
       </div>
       <div class="stage">
-        <p class="sub">Here's the raw data again, with your guess. Now remove every "rival" that was never open at the same
-          time as the restaurant it supposedly competed with.</p>
+        <p class="sub">The same restaurants, counted two ways. Remove the ghosts, then change how far "nearby" reaches.</p>
+        <div class="bust-controls">
+          <button class="btn orange toggle">Remove the ghosts</button>
+          <label class="dist">
+            <span>Nearby means within</span>
+            <input type="range" min="0" max="5" step="1" value="2">
+            <output class="dist-val">200 m</output>
+          </label>
+          <div class="seg" role="group" aria-label="Which restaurants to show">
+            <button type="button" data-scope="all" aria-pressed="true">All cuisines</button>
+            <button type="button" data-scope="mine" aria-pressed="false" hidden></button>
+          </div>
+        </div>
         <div class="legend">
-          <span><i style="border-color:var(--orange)"></i>Raw count (ghosts included)</span>
-          <span><i style="border-color:var(--blue)"></i>Only rivals open at the same time</span>
-          <span><i class="dot"></i>Your guess</span>
+          <span><i style="border-color:var(--orange)"></i>Every listing nearby (ghosts included)</span>
+          <span><i style="border-color:var(--blue)"></i>Only rivals open on Jan 1, 2016</span>
+          <span class="lg-guess"><i class="dot"></i>Your guess</span>
           <span><i class="ci"></i>95% interval</span>
         </div>
-        <div class="chart"></div>
-        <div class="controls">
-          <button class="btn orange toggle">Remove the ghosts</button>
+        <div class="bust-charts">
+          <div class="chart main"></div>
+          <div class="chart side"></div>
         </div>
         <div class="readout"></div>
+        <details class="how"><summary>How we counted</summary><div class="how-body"></div></details>
       </div>
     </section>
 
     <!-- Plaza 4: THEREFORE (part 2) -->
-    <section class="station plaza" id="p-lease" data-side="right" data-title="Plaza 4 · Sign the lease?">
+    <section class="station plaza" id="p-lease" data-side="right" data-title="Plaza 4 · Pick a storefront" data-theme="cork">
       <div class="plaza-head">
         <div>
           <div class="kicker">Plaza 4 · So what does matter?</div>
-          <h2>Would you sign the lease?</h2>
+          <h2>Which storefront would you lease?</h2>
         </div>
         <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
       </div>
       <div class="stage">
-        <p class="sub">Five real <span class="cuisine-adj"></span>storefronts. Each shows the restaurants that already died at
-          that address, then a new tenant moves in. Will it still be open in 2022?</p>
+        <p class="sub">Two real storefronts, two new <span class="cuisine-adj">restaurants</span> moving in. Each listing shows
+          the restaurants that already failed at that address. Pick the one you'd lease, then see what happened.</p>
         <div class="lease-top">
           <div class="pips"></div>
           <div class="score"></div>
@@ -124,7 +145,7 @@
     </section>
 
     <!-- End plaza: the takeaway -->
-    <section class="station plaza end" id="p-end" data-side="center" data-title="Takeaway">
+    <section class="station plaza end" id="p-end" data-side="center" data-title="Takeaway" data-theme="menu">
       <div class="plaza-head">
         <div>
           <div class="kicker">The end of the street</div>
@@ -135,6 +156,7 @@
       <div class="stage">
         <p class="headline"></p>
         <div class="chart"></div>
+        <p class="chart-key">Bars: survival lost, in percentage points. Thin lines: 95% intervals. Hover a bar for the exact numbers.</p>
         <div class="end-text"></div>
         <div class="controls">
           <button class="btn secondary again">Walk it again ↑</button>
@@ -144,9 +166,10 @@
     </section>
 
     <footer class="notes">
-      Source: Yelp Open Dataset (Jan 2022 snapshot). Independent restaurant = name with fewer than 5 locations in the data;
-      rival = same primary cuisine within 200 m. Survival = still open in Jan 2022. Open years are estimated from first and
-      last reviews. These are correlations, not causal effects.
+      Source: Yelp Open Dataset (Jan 2022 snapshot). Independent restaurant = name with fewer than 5 locations in the data.
+      Rival = same primary cuisine within the chosen distance. Survival = still open in Jan 2022. Rival numbers: the 13,189
+      independents open on Jan 1, 2016. Storefront numbers: the 11,461 independents that opened 2012–2017. Open years are
+      estimated from first and last reviews. These are correlations, not causal effects.
     </footer>
   </div>
 </div>

@@ -1,10 +1,10 @@
 // Shared tokens, helpers, the reader's story state, and full-screen handling.
 const C = {
-  ink: "#0b0b0b", ink2: "#52514e", muted: "#898781", grid: "#e1e0d9", axis: "#c3c2b7",
+  ink: "#0b0b0b", ink2: "#52514e", muted: "#6f6c66", grid: "#e1e0d9", axis: "#c3c2b7",
   surface: "#fcfcfb", blue: "#2a78d6", orange: "#eb6834", blueSoft: "#cde2fb", orangeSoft: "#fbe3d8",
   stone: "#e9e3d4", stoneEdge: "#d6cdb7", shirt: "#3d3a36", skin: "#f3d2b3",
 };
-const DATA_DIR = "../interactive/data/";
+const DATA_DIR = "data/";
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const dur = (ms) => (REDUCED ? 0 : ms);
 
@@ -13,7 +13,7 @@ const pct = d3.format(".0%");
 const comma = d3.format(",");
 const ptsOf = (a, b) => Math.round((a - b) * 100);         // drop from a to b, in percentage points
 
-// Cuisines the reader can pick. Each has enough real storefronts in lease.json for a 5-round game.
+// Cuisines the reader can pick. walk.json has rival numbers and enough real storefronts for each one.
 const CUISINES = [
   { key: "Pizza", label: "Pizza", noun: "pizza place", adj: "pizza" },
   { key: "Mexican", label: "Mexican", noun: "Mexican restaurant", adj: "Mexican" },
@@ -28,10 +28,12 @@ const CUISINES = [
 // What the reader has done so far. Plazas write to it; the walker, bubble and end plaza read it.
 const Story = {
   cuisine: null,        // one of CUISINES
-  guess: null,          // the reader's drawn line (array of 7 rates) once revealed
+  guess: null,          // the reader's drawn line (rates for 0, 1, 2, 3+ rivals) once revealed
+  guessDrop: null,      // survival the reader thinks any rival costs, in points
   revealed: false,      // Plaza 1 data shown
   busted: false,        // Plaza 3 ghosts removed
-  lease: null,          // { score, total }
+  lease: null,          // { score, total, safer }
+  shop: null,           // the address the reader picked for the chef: { addr, city, state, past, rate }
   _ls: {},
   on(ev, fn) { (this._ls[ev] ||= []).push(fn); },
   emit(ev, ...a) { (this._ls[ev] || []).forEach((fn) => fn(...a)); },
@@ -64,6 +66,14 @@ function showTip(event, html) {
 }
 function hideTip() { tooltip.style("opacity", 0); }
 
+// ---- colors of the plaza a chart sits in (the chalkboard is dark), read from its CSS variables ----
+function themeOf(el) {
+  const cs = getComputedStyle(el);
+  const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+  return { ink: v("--ink", C.ink), ink2: v("--ink2", C.ink2), muted: v("--muted", C.muted), grid: v("--grid", C.grid),
+    axis: v("--axis", C.axis), surface: v("--surface", C.surface) };
+}
+
 // ---- responsive sizing: charts draw at real pixel size, so text stays the same size everywhere ----
 function inFullscreen(el) { return !!el.closest("#fs-overlay"); }
 function chartSize(el, { aspect = 0.5, min = 260, max = 460 } = {}) {
@@ -86,6 +96,7 @@ function onWidthChange(el, fn) {
 const Fullscreen = (() => {
   const overlay = document.getElementById("fs-overlay");
   const body = overlay.querySelector(".fs-body");
+  const frame = overlay.querySelector(".fs-frame");
   const title = overlay.querySelector(".fs-title");
   const closeBtn = overlay.querySelector(".fs-close");
   let stage = null, placeholder = null, opener = null, scrollY = 0;
@@ -100,6 +111,7 @@ const Fullscreen = (() => {
     stage.replaceWith(placeholder);
     body.appendChild(stage);
     title.textContent = plaza.querySelector("h2").textContent;
+    frame.dataset.theme = plaza.dataset.theme || "";               // the overlay wears the plaza's look
     overlay.hidden = false;
     document.body.classList.add("fs-open");
     closeBtn.focus();

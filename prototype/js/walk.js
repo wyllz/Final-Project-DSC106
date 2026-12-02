@@ -13,7 +13,10 @@ const Walk = (() => {
     el, id: el.id, side: el.dataset.side, title: el.dataset.title, arrived: false,
   }));
   const triggers = [];
-  const gPath = layer.append("g"), gDecor = layer.append("g"), gWalker = layer.append("g");
+  const gPath = layer.append("g"), gDecor = layer.append("g").attr("class", "decor");
+  const gShop = layer.append("g").attr("class", "chef-shop"), gWalker = layer.append("g");
+  const sky = document.getElementById("sky");
+  let shopAt = null, shopOpen = false, skyPhase = "day";
   let X = null, Y = null, N = 0, startY = 0, endY = 0, trail = null, trailStep = 3;
   let cur = null, lastX = null, lastY = null, lastT = 0, phase = 0, amp = 0, facing = 1, lastMove = 0;
   let zone = null, bubbleKey = "", bubbleTimer = null, walker, marker;
@@ -24,9 +27,11 @@ const Walk = (() => {
     "p-guess": () => (Story.revealed ? `Ouch. Rivals really do look deadly…` : `Everyone says never open next to a rival. How bad can it be?`),
     street: () => `Wait… a lot of these places closed years ago.`,
     "p-ghost": () => `So restaurants that were never open at the same time still counted as rivals?`,
-    "p-bust": () => (Story.busted ? `Only about ${Story.realDrop} points. The "rivals" were mostly ghosts!` : `Let's count only rivals that were actually open.`),
-    "p-lease": () => (Story.lease ? `${Story.lease.score} of 5. The storefront's past matters more than the neighbors.` : `Then what should I worry about? Let me check some leases.`),
-    "p-end": () => `Pick the address, not the neighbors.`,
+    "p-bust": () => (Story.busted ? `Only about ${Story.realDrop} points, not ${Story.rawDrop}. Ghosts were padding the count!` : `Let's count only rivals that were actually open.`),
+    "p-lease": () => (Story.shop ? (Story.shop.past ? `A storefront with a past… I hope I know what I'm doing.` : `A fresh storefront. Let's go open!`)
+      : `Then what should I worry about? Let me look at some leases.`),
+    "p-end": () => (Story.shop ? `My own ${Story.cuisine ? Story.cuisine.noun : "restaurant"}, at ${Story.shop.addr}. We're open!`
+      : `Pick the address, not the neighbors.`),
   };
 
   function rel(el) {
@@ -51,14 +56,17 @@ const Walk = (() => {
       if (nar) {
         st.lane = { l: 0, r: W };
         if (st.id === "start") { st.my = r.b - 40; pts.push([laneX0, st.my]); }
-        else if (st.id === "p-end") { st.my = r.t - 44; pts.push([laneX0, st.my]); }
+        else if (st.id === "p-end") { st.my = r.t - 44; pts.push([laneX0, st.my]); shopAt = { x: laneX0, y: st.my, dir: 1, s: 0.62 }; }
         else { st.my = r.t + Math.min(r.h * 0.45, PAD); pts.push([laneX0, r.t], [laneX0 + 4, st.my], [laneX0, r.b]); }
         return;
       }
       if (st.id === "start") {
         st.my = r.b - 40; st.lane = { l: cx - 180, r: cx + 180 }; pts.push([cx, st.my]);
       } else if (st.id === "p-end") {
-        st.my = r.t - 44; st.lane = { l: cx - 200, r: cx + 200 }; pts.push([cx, st.my]);
+        st.my = r.t - 44; st.lane = { l: cx - 200, r: cx + 200 };
+        const from = pts.length ? pts[pts.length - 1][0] : cx;
+        shopAt = { x: cx, y: st.my, dir: from <= cx ? 1 : -1, s: 1 };
+        pts.push([cx, st.my]);
       } else if (st.side === "center") {                        // ghost street: straight down the middle
         st.my = (r.t + r.b) / 2; st.lane = { l: cx - 150, r: cx + 150 }; pts.push([cx, r.t], [cx, r.b]);
       } else {
@@ -99,9 +107,8 @@ const Walk = (() => {
       .attr("stroke-dasharray", "1 16").attr("stroke-linecap", "round").attr("opacity", 0.9);
     // start sign and finish flag
     const [sx, sy] = pts[0], [ex, ey] = pts[pts.length - 1];
-    const flag = gDecor.append("g").attr("transform", `translate(${ex + (nar ? 14 : 34)},${ey})`);
-    flag.append("line").attr("y1", 0).attr("y2", -46).attr("stroke", "#8b8172").attr("stroke-width", 2.5);
-    flag.append("path").attr("d", "M0,-46 L24,-39 L0,-32 Z").attr("fill", C.ink);
+    if (shopAt) { shopAt.x = ex; shopAt.y = ey; }
+    drawShop();
     trees.forEach(([x, y, r]) => {
       gDecor.append("rect").attr("x", x - 2.5).attr("y", y).attr("width", 5).attr("height", r * 0.9).attr("rx", 2).attr("fill", "#b9ad95");
       gDecor.append("circle").attr("cx", x).attr("cy", y).attr("r", r).attr("fill", "#dde3cf").attr("stroke", "#c5cfb4").attr("stroke-width", 1.5);
@@ -142,6 +149,62 @@ const Walk = (() => {
     return [X[j] + (X[i] - X[j]) * t, y, (j + t) * trailStep];
   }
 
+  // ---------- the chef's own restaurant, at the end of the path ----------
+  // Its sign shows the reader's cuisine and its plaque the address they picked in Plaza 4. Ghosts hang around
+  // the window if that address had failed restaurants. It lights up when the chef arrives.
+  function drawShop() {
+    gShop.selectAll("*").remove();
+    if (!shopAt) return;
+    const { x, y, dir, s } = shopAt, W = 236, H = 156, AW = "#2f6b4f", AW2 = "#eef1e7";
+    const g = gShop.append("g").attr("transform", `translate(${x + dir * 22 * s},${y + 4}) scale(${s})`);
+    const x0 = dir > 0 ? 0 : -W;                                // the building sits on the far side of the chef
+    g.append("rect").attr("x", x0 - 8).attr("y", -H - 12).attr("width", W + 16).attr("height", 14).attr("rx", 3).attr("fill", "#d9cfbb");
+    g.append("rect").attr("x", x0).attr("y", -H).attr("width", W).attr("height", H).attr("fill", "#f3ede1").attr("stroke", "#d3c9b4");
+    g.append("rect").attr("x", x0 + 18).attr("y", -H + 11).attr("width", W - 36).attr("height", 32).attr("rx", 4)
+      .attr("fill", "#fffdf8").attr("stroke", AW).attr("stroke-width", 2);
+    const name = Story.cuisine ? `CHEF'S ${Story.cuisine.label.toUpperCase()}` : "CHEF'S KITCHEN";
+    g.append("text").attr("x", x0 + W / 2).attr("y", -H + 32).attr("text-anchor", "middle").attr("font-size", 14)
+      .attr("font-weight", 800).attr("letter-spacing", "0.08em").attr("fill", AW).text(name);
+    const n = 12, sw = (W + 8) / n;                             // striped, scalloped awning
+    d3.range(n).forEach((k) => g.append("rect").attr("x", x0 - 4 + k * sw).attr("y", -H + 50).attr("width", sw).attr("height", 15)
+      .attr("fill", k % 2 ? AW2 : AW));
+    g.append("path").attr("d", d3.range(n).map((k) => `M${x0 - 4 + k * sw},${-H + 65} q${sw / 2},${sw * 0.45} ${sw},0`).join(" "))
+      .attr("fill", AW);
+    const doorX = dir > 0 ? x0 + 16 : x0 + W - 66, winX = dir > 0 ? x0 + 84 : x0 + 16;
+    const win = g.append("rect").attr("class", "shop-window").attr("x", winX).attr("y", -H + 80).attr("width", 136).attr("height", 52)
+      .attr("rx", 3).attr("stroke", "#cfc6b2");
+    g.append("rect").attr("x", doorX).attr("y", -H + 80).attr("width", 50).attr("height", H - 80).attr("rx", 2).attr("fill", "#6d5b47");
+    g.append("circle").attr("cx", dir > 0 ? doorX + 40 : doorX + 10).attr("cy", -40).attr("r", 2.4).attr("fill", "#efe6d4");
+    const sign = g.append("g").attr("class", "shop-open-sign").attr("transform", `translate(${winX + 68},${-H + 106})`);
+    sign.append("rect").attr("x", -26).attr("y", -11).attr("width", 52).attr("height", 22).attr("rx", 11).attr("fill", AW);
+    sign.append("text").attr("y", 5).attr("text-anchor", "middle").attr("font-size", 12).attr("font-weight", 800)
+      .attr("letter-spacing", "0.1em").attr("fill", "#fff").text("OPEN");
+    const past = Story.shop ? Math.min(Story.shop.past, 3) : 0;
+    d3.range(past).forEach((k) => {                             // the address's history hangs around
+      const gg = g.append("g").attr("class", "shop-ghost").attr("transform", `translate(${winX + 136 * (dir > 0 ? 1 : 0) + (dir > 0 ? 16 : -16) + (k % 2) * 8 * dir},${-H + 70 + k * 26}) scale(1.5)`);
+      drawGhost(gg);
+    });
+    const plaque = Story.shop ? `${Story.shop.addr}, ${Story.shop.city}, ${Story.shop.state}` : "Pick an address in Plaza 4";
+    g.append("text").attr("class", "halo shop-plaque").attr("x", x0 + W / 2).attr("y", 22).attr("text-anchor", "middle")
+      .attr("font-size", 12.5).attr("font-weight", 650).style("fill", "var(--ink2)").text(plaque);
+    gShop.classed("open", shopOpen);
+    win.attr("fill", null);
+  }
+
+  // ---------- the sky: day, dusk on the ghost street, dawn once the ghosts are removed ----------
+  function setSky() {
+    const at = (id) => stations.find((st) => st.id === id);
+    const street = at("street"), bust = at("p-bust"), lease = at("p-lease"), end = at("p-end");
+    let p = "day";
+    if (cur >= street.r.t - window.innerHeight * 0.25) p = "dusk";
+    if (cur >= bust.r.t - 60) p = Story.busted || cur >= lease.r.t - 60 ? "dawn" : "dusk";
+    if (cur >= end.r.t - 420) p = "day";
+    if (p === skyPhase) return;
+    skyPhase = p;
+    sky.dataset.phase = p;
+    document.body.dataset.phase = p;
+  }
+
   // ---------- the chef ----------
   function buildWalker() {
     const g = gWalker.append("g").attr("class", "walker");
@@ -177,7 +240,7 @@ const Walk = (() => {
     const tw = walker.label.node().getComputedTextLength();
     walker.board.attr("x", -(tw / 2 + 7)).attr("width", tw + 14);
     const bits = [];
-    if (Story.guess) bits.push(`guess −${ptsOf(Story.guess[0], Story.guess[3])}`);
+    if (Story.guessDrop != null) bits.push(`guess −${Story.guessDrop}`);
     if (Story.lease) bits.push(`leases ${Story.lease.score}/${Story.lease.total}`);
     walker.tag.text(bits.join(" · "));
   }
@@ -196,9 +259,12 @@ const Walk = (() => {
   }
   function placeBubble(x, y, scale) {
     if (narrow()) return;
+    const street = zone && zone.id === "street";
+    bubble.classList.toggle("tight", street);
     const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
-    const lane = zone ? zone.lane : { l: x - 150, r: x + 150 };
-    const left = Math.max(lane.l, Math.min(lane.r - bw, x - bw / 2));
+    const lane = street ? { l: x - 84, r: x + 84 } : zone ? zone.lane : { l: x - 150, r: x + 150 };
+    let left = Math.max(lane.l, Math.min(lane.r - bw, x - bw / 2));
+    if (shopOpen) left = shopAt.dir > 0 ? x - bw + 28 : x - 28;    // at the shop: speak from the side away from it
     bubble.style.transform = `translate(${left}px, ${y - 100 * scale - bh}px)`;
   }
 
@@ -259,6 +325,13 @@ const Walk = (() => {
     }
     // standing still at a plaza: turn to face it
     if (!moving && zone && (zone.side === "left" || zone.side === "right") && cur > zone.r.t && cur < zone.r.b) facing = zone.side === "left" ? -1 : 1;
+    const atShop = shopAt && cur >= endY - 3;
+    if (!moving && atShop) facing = shopAt.dir;
+    if (atShop !== shopOpen) {
+      shopOpen = atShop; gShop.classed("open", atShop);
+      walker.tag.transition().duration(300).attr("opacity", atShop ? 0 : 1);   // the shop's plaque takes over
+    }
+    setSky();
 
     stations.forEach((st) => {
       if (!st.arrived && cur >= st.r.t + 40) { st.arrived = true; Story.emit(`arrive:${st.id}`); }
@@ -319,7 +392,8 @@ const Walk = (() => {
       updateSign();
       holdHeights();
       build();
-      ["cuisine", "guess", "lease", "bust"].forEach((ev) => Story.on(ev, () => { updateSign(); setBubble(true); }));
+      ["cuisine", "guess", "lease", "bust", "shop"].forEach((ev) => Story.on(ev, () => { updateSign(); setBubble(true); }));
+      ["cuisine", "shop"].forEach((ev) => Story.on(ev, drawShop));
       // redraw in the same frame the page changes, so the path never lags behind the plazas
       new ResizeObserver(() => { if (!Fullscreen.isOpen()) build(); }).observe(content);
       window.addEventListener("resize", rebuildSoon);
