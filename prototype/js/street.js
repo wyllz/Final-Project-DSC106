@@ -8,8 +8,10 @@ function GhostStreet(leaseData) {
     `So when we counted "rivals within 200 m", we also counted restaurants that had closed before ours opened, or opened after it was gone.`,
     `They never competed with anyone. They're ${ghostIconHTML(22)} <b>ghosts</b>.<br><span style="color:var(--ink2);font-size:.95rem">Hover one to see who it was.</span>`,
   ];
-  // the four real storefronts with the longest histories (deterministic)
-  const shops = leaseData.rounds.filter((r) => r.past.length > 0)
+  // the four real storefronts with the longest histories (deterministic), each address once: the game can hold
+  // two tenants of the same storefront
+  const shops = d3.groups(leaseData.rounds.filter((r) => r.past.length > 0), (r) => `${r.addr}|${r.city}`)
+    .map(([, rs]) => d3.greatest(rs, (r) => r.past.length))
     .sort((a, b) => b.past.length - a.past.length || d3.ascending(a.addr, b.addr)).slice(0, 4);
 
   const rows = shops.map((r, i) => {

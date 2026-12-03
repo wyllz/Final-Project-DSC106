@@ -1,6 +1,6 @@
-// Plaza 4: "Which storefront would you lease?" Four rounds of two real storefronts with different histories,
-// then the reader picks the address for the chef's own restaurant. Storefronts come from the reader's cuisine
-// when there are enough of them.
+// Plaza 4: "Which storefront would you lease?" Four rounds of two real storefronts with different histories, where
+// one restaurant is still open and the other closed, then the reader picks the address for the chef's own restaurant.
+// Storefronts come from the reader's cuisine when there are enough of them, and a replay shows ones not seen yet.
 function LeasePlaza(lease) {
   const PRACTICE = 4;
   const root = document.getElementById("p-lease");
@@ -16,24 +16,47 @@ function LeasePlaza(lease) {
   const an = (w) => (/^[aeiou]/i.test(w) ? "an" : "a");
   const chefNoun = () => (Story.cuisine ? Story.cuisine.noun : "restaurant");
   let rounds, idx, results, slots, redraw = () => {};
+  const seen = new Set();                                   // storefronts shown this visit
+  const id = (r) => `${r.addr}|${r.name}`;
 
-  function pools() {
+  function pool() {
     const c = Story.cuisine;
-    const split = (rs) => [0, 1, 2].map((b) => rs.filter((r) => bucket(r) === b));
     if (c) {
-      const mine = split(lease.rounds.filter((r) => r.cuisine === c.key));
-      if (mine[0].length >= 4 && mine[1].length >= 2 && mine[2].length >= 4) { adjEl.textContent = `${c.noun}s`; return mine; }
+      const mine = lease.rounds.filter((r) => r.cuisine === c.key);
+      const enough = [0, 1, 2].every((b) => [0, 1].every((o) => mine.filter((r) => bucket(r) === b && r.open === o).length >= 4));
+      if (enough) { adjEl.textContent = `${c.noun}s`; return mine; }
     }
     adjEl.textContent = "restaurants";
-    return split(lease.rounds);
+    return lease.rounds;
+  }
+
+  // Given one survivor and one closure, how often the address with fewer failures (history a) is the survivor,
+  // going by the real rates. Fresh vs. 1 failure: about 62%; fresh vs. 2+: 68%; 1 vs. 2+: 57%.
+  function lowerWins(a, b) {
+    const p = lease.rates[a].rate, q = lease.rates[b].rate;
+    return (p * (1 - q)) / (p * (1 - q) + q * (1 - p));
   }
 
   function newGame() {
-    const B = pools().map((a) => d3.shuffle(a.slice()));
-    // every pair has two different histories; the chef's own pick is a fresh address vs. a haunted one
-    const combos = d3.shuffle([[0, 2], [0, 1], [1, 2], [0, 2]]);
-    rounds = combos.map(([a, b]) => ({ own: false, opts: d3.shuffle([B[a].pop(), B[b].pop()]) }));
-    rounds.push({ own: true, opts: d3.shuffle([B[0].pop(), (B[2].length ? B[2] : B[1]).pop()]) });
+    const P = pool(), used = new Set();
+    // a random storefront with history b (0, 1, 2+ failures) and outcome open (1, 0, or null for either), unseen first
+    const take = (b, open) => {
+      const ok = (r) => bucket(r) === b && (open == null || r.open === open) && !used.has(id(r));
+      const cand = P.filter(ok), unseen = cand.filter((r) => !seen.has(id(r)));
+      const list = unseen.length ? unseen : cand.length ? cand : lease.rounds.filter(ok);
+      const r = list[Math.floor(Math.random() * list.length)];
+      used.add(id(r)); seen.add(id(r));
+      return r;
+    };
+    // every kind of matchup once, plus one more, in random order; exactly one of each pair is still open
+    const kinds = [[0, 1], [0, 2], [1, 2]];
+    const combos = d3.shuffle([...kinds, kinds[Math.floor(Math.random() * kinds.length)]]);
+    rounds = combos.map(([a, b]) => {
+      const win = Math.random() < lowerWins(a, b);
+      return { own: false, opts: d3.shuffle([take(a, win ? 1 : 0), take(b, win ? 0 : 1)]) };
+    });
+    // the chef's own pick: a fresh address vs. one where restaurants already failed (its future isn't known yet)
+    rounds.push({ own: true, opts: d3.shuffle([take(0, null), take(Math.random() < 0.5 ? 1 : 2, null)]) });
     // every timeline in the game gets the same number of rows, so the plaza stays one size
     slots = Math.max(3, d3.max(rounds, (q) => d3.max(q.opts, (r) => r.past.length)) + 1);
     idx = 0; results = [];

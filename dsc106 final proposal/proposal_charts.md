@@ -27,7 +27,7 @@ Restaurants cluster — Chinatowns, restaurant rows, food streets — yet conven
 - **Operating period:** approximated by a business's first and last Yelp review, so opening and closing dates are estimates.
 - **Outcome:** Yelp's `is_open` flag in the Jan 2022 snapshot, so survival periods differ by cohort. COVID-era closures are included.
 - **Interpretation:** these are correlations, not causal effects. Location quality, rent, and neighborhood change likely drive both clustering and closures.
-- **Reproducing:** run `analysis/review_spans.py`, then `analysis/build_rivals.py`, then `analysis/make_charts.py`.
+- **Reproducing:** run `analysis/review_spans.py`, then `analysis/build_rivals.py`. The figures above came from the proposal version of `analysis/make_charts.py` (commit 593baa5). The script now follows the walking-path page: run `analysis/export_walk_data.py` to build the page's `walk.json`, then `analysis/make_charts.py` to draw static copies of its charts into `figures/prototype/`.
 - **Yelp license:** `data/restaurants.csv` contains per-business rows derived from Yelp data. Yelp's terms restrict public redistribution, so keep raw and derived per-business files out of a public repo unless the instructor confirms that's fine.
 
 ## Outside-dataset justification (required, 3–4 sentences)

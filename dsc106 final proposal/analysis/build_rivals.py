@@ -14,6 +14,8 @@ Outputs <out_dir>/restaurants.csv with one row per restaurant:
                         (food halls, malls, multi-storefront buildings)
 "Operating" is approximated by the span between a business's first and last Yelp review.
 An independent = a name that appears fewer than 5 times in the whole dataset.
+The page (prototype/) uses the 2016 columns only; 2014 and 2018 fed the proposal's distance chart.
+Next step: export_walk_data.py turns restaurants.csv into the page's walk.json.
 """
 import sys, re, collections, datetime
 import numpy as np, pandas as pd

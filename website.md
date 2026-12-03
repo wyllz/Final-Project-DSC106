@@ -50,8 +50,9 @@
 
 # Video (2 min max)
     - hook: the lease question
-    - motivation: a naive rival count says crowding is deadly, but most "rivals" are ghosts;
+    - motivation: a naive rival count says a rival nearby costs 13 points of survival, but 44% of those "rivals" are ghosts;
       our page lets the reader find that out themselves instead of being told
     - explanation: record the walk-through; call out the ghost toggle (most surprising)
       and the walking path + full-screen (hardest to build)
-    - end on the takeaway: the crowding penalty is ~2 points once ghosts are removed
+    - end on the takeaway: a real rival costs about 4 points once ghosts are removed (not 13);
+      a storefront where a restaurant already failed costs about 12, so check the address's history
