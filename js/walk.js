@@ -48,7 +48,7 @@ const Walk = (() => {
     const cx = (inner.l + inner.r) / 2;
     const nar = narrow();
     const laneX0 = cr.l + parseFloat(cs.paddingLeft) / 2;      // small screens: a thin lane on the left
-    const pts = [], pads = [], trees = [];
+    const pts = [], pads = [];
 
     stations.forEach((st) => {
       const r = rel(st.el);
@@ -78,10 +78,6 @@ const Walk = (() => {
         st.lane = { l: laneL + 8, r: laneR - 8 };
         pts.push([laneX, r.t - 30], [edgeX, st.my], [laneX, r.b + 30]);
         pads.push({ x: edgeX, y: st.my, edge: left ? r.r : r.l });
-        if (laneR - laneL > 240) {
-          const tx = left ? laneR - 40 : laneL + 40;
-          trees.push([tx, r.t + r.h * 0.12, 20], [tx + (left ? -26 : 26), r.t + r.h * 0.2, 14], [tx, r.t + r.h * 0.86, 18]);
-        }
       }
     });
     for (let i = 1; i < pts.length; i++) pts[i][1] = Math.max(pts[i][1], pts[i - 1][1] + 1);   // y must keep increasing
@@ -109,10 +105,6 @@ const Walk = (() => {
     const [sx, sy] = pts[0], [ex, ey] = pts[pts.length - 1];
     if (shopAt) { shopAt.x = ex; shopAt.y = ey; }
     drawShop();
-    trees.forEach(([x, y, r]) => {
-      gDecor.append("rect").attr("x", x - 2.5).attr("y", y).attr("width", 5).attr("height", r * 0.9).attr("rx", 2).attr("fill", "#b9ad95");
-      gDecor.append("circle").attr("cx", x).attr("cy", y).attr("r", r).attr("fill", "#dde3cf").attr("stroke", "#c5cfb4").attr("stroke-width", 1.5);
-    });
     if (!nar) {
       const sg = gDecor.append("g").attr("transform", `translate(${sx - 74},${sy - 6})`);
       sg.append("line").attr("x1", 22).attr("x2", 22).attr("y1", -8).attr("y2", 22).attr("stroke", "#8b8172").attr("stroke-width", 2.5);
@@ -128,11 +120,143 @@ const Walk = (() => {
     X = new Float32Array(N); Y = new Float32Array(N);
     for (let i = 0; i < N; i++) { const p = node.getPointAtLength(i * trailStep); X[i] = p.x; Y[i] = p.y; }
     trail.attr("stroke-dasharray", `0 ${L + 10}`);
+    plantTrees(W, H, wide, keepOut(pads, nar ? null : [sx, sy]));
 
     triggers.forEach((t) => { const r = rel(t.el); t.y = r.t + r.h * 0.35; });
     gWalker.raise();
     walker.g.attr("data-scale", nar ? 0.8 : 1.15);
     layoutMinimap();
+  }
+
+  // ---------- scenery: groves of trees on the open ground beside the path ----------
+  // Planted from a fixed seed, so they stay put between visits and only move when the layout does. They keep clear
+  // of the path, the plazas, the ghost street's shops, the text, the chef's shop and the mini-map. Greens only:
+  // blue and orange belong to the data.
+  const GREENS = ["#3f6b3a", "#4a7840", "#58884a", "#669654", "#74a45e", "#84b16a", "#95be79"];
+  const LEAF_GREENS = ["#6c9c53", "#84b067", "#9ec275", "#b3cd84"];
+  const TRUNKS = ["#7d6149", "#8a6b4e", "#97795a"];
+  const LEAF = "M0,-1C.62,-.55 .62,.55 0,1C-.62,.55 -.62,-.55 0,-1Z";
+
+  function seeded(seed) {                                       // mulberry32: a small, repeatable random generator
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Everything the trees must stay off, as page-space boxes.
+  function keepOut(pads, sign) {
+    const out = [];
+    const box = (el, m) => { const b = rel(el); if (b.w && b.h) out.push({ l: b.l - m, r: b.r + m, t: b.t - m, b: b.b + m }); };
+    stations.forEach((st) => {
+      if (st.id === "start") st.el.querySelectorAll(".kicker, .byline, h1, .lede, .picker, .scroll-cue").forEach((e) => box(e, 40));
+      else if (st.id === "street") st.el.querySelectorAll(".street-row .shop, .street-row .cap").forEach((e) => box(e, 14));
+      else box(st.el, 30);                                      // room for the whiteboard's marker tray
+    });
+    content.querySelectorAll("footer.notes").forEach((e) => box(e, 16));
+    pads.forEach((p) => out.push({ l: Math.min(p.x - 36, p.edge), r: Math.max(p.x + 36, p.edge), t: p.y - 36, b: p.y + 36 }));
+    if (sign) out.push({ l: sign[0] - 82, r: sign[0] - 22, t: sign[1] - 40, b: sign[1] + 24 });
+    if (shopAt) {
+      const { x, y, dir, s } = shopAt, bx = x + dir * 22 * s, w = 252 * s;
+      out.push({ l: (dir > 0 ? bx : bx - w) - 24, r: (dir > 0 ? bx + w : bx) + 24, t: y - 180 * s, b: y + 40 * s });
+    }
+    return out;
+  }
+
+  // The plazas, the ghost street's shops and the chef's shop: trees near these (or the path) are always kept.
+  function nearBoxes() {
+    const out = [];
+    const box = (el) => { const b = rel(el); if (b.w && b.h) out.push(b); };
+    stations.forEach((st) => {
+      if (st.id === "street") st.el.querySelectorAll(".street-row .shop").forEach(box);
+      else if (st.id !== "start") box(st.el);
+    });
+    if (shopAt) {
+      const { x, y, dir, s } = shopAt, bx = x + dir * 22 * s, w = 252 * s;
+      out.push({ l: dir > 0 ? bx : bx - w, r: dir > 0 ? bx + w : bx, t: y - 180 * s, b: y + 40 * s });
+    }
+    return out;
+  }
+
+  const TREE_NEAR = 70, TREE_FAR_KEEP = 0.25;                  // px from the path or a plaza; share kept beyond that
+  function plantTrees(W, H, wide, boxes) {
+    const rand = seeded(106), pick = (a) => a[Math.floor(rand() * a.length)];
+    const blocked = (l, t, r, b) => boxes.some((k) => l < k.r && r > k.l && t < k.b && b > k.t);
+    const offPath = (x, y, rad) => {
+      for (let i = indexAtY(y - rad - wide), i1 = indexAtY(y + rad + wide); i <= i1; i++) {
+        if ((X[i] - x) ** 2 + (Y[i] - y) ** 2 < (wide / 2 + rad + 12) ** 2) return false;
+      }
+      return true;
+    };
+    const fits = (x, y, r) => x - r * 1.2 > 4 && x + r * 1.2 < W - 56 && y - r * 1.45 > 8 && y + r * 1.25 < H - 8
+      && !blocked(x - r * 1.2, y - r * 1.45, x + r * 1.2, y + r * 1.25) && offPath(x, y, r * 1.25);
+    const trees = [], groves = [];
+    for (let k = 0, tries = Math.round((W * H) / 5000); k < tries; k++) {
+      const cx = rand() * W, cy = rand() * H;
+      if (groves.some(([gx, gy]) => (gx - cx) ** 2 + (gy - cy) ** 2 < 150 ** 2)) continue;
+      groves.push([cx, cy]);
+      const want = 1 + Math.floor(rand() * 5);                  // a grove of 1 to 5
+      for (let j = 0, got = 0; j < want * 4 && got < want; j++) {
+        const u = rand();
+        const kind = u < 0.2 ? "pine" : u < 0.34 ? "bush" : "round";
+        const r = kind === "bush" ? 8 + rand() * 8 : 11 + rand() ** 1.5 * 25;
+        const x = cx + (rand() - 0.5) * 140, y = cy + (rand() - 0.5) * 100;
+        if (!fits(x, y, r)) continue;
+        if (trees.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < ((t.r + r) * 0.78) ** 2)) continue;
+        trees.push({ x, y, r, kind, c: pick(GREENS), trunk: pick(TRUNKS), leaves: rand() < 0.45 ? 1 + Math.floor(rand() * 3) : 0 });
+        got++;
+      }
+    }
+    // Thin to about half: keep every tree beside the path or a plaza, and only a few of those out in the open.
+    const near = nearBoxes();
+    const gap = (t) => {                                         // distance from the tree's edge to the path or a plaza
+      let d = Infinity;
+      for (let i = indexAtY(t.y - 400), i1 = indexAtY(t.y + 400); i <= i1; i += 2) d = Math.min(d, Math.hypot(X[i] - t.x, Y[i] - t.y));
+      d -= wide / 2;
+      near.forEach((k) => { d = Math.min(d, Math.hypot(Math.max(k.l - t.x, 0, t.x - k.r), Math.max(k.t - t.y, 0, t.y - k.b))); });
+      return d - t.r;
+    };
+    const kept = trees.filter((t) => gap(t) < TREE_NEAR || rand() < TREE_FAR_KEEP);
+    trees.length = 0; trees.push(...kept);
+    const g = gDecor.insert("g", ":first-child").attr("class", "trees");
+    trees.sort((a, b) => a.y + a.r - (b.y + b.r)).forEach((t) => drawTree(g, t));
+    // a few small leaves on the ground and drifting down beside some trees
+    trees.forEach((t) => {
+      for (let k = 0; k < t.leaves; k++) {
+        const a = Math.PI * (0.05 + rand() * 0.9), d = t.r * (1.2 + rand() * 0.8);
+        const lx = t.x + Math.cos(a) * d * (rand() < 0.5 ? -1 : 1), ly = t.y + Math.sin(a) * d * 0.8;
+        if (blocked(lx - 6, ly - 6, lx + 6, ly + 6) || !offPath(lx, ly, 6) || lx < 6 || lx > W - 60) continue;
+        g.append("path").attr("class", "leaf").attr("d", LEAF).attr("fill", pick(LEAF_GREENS))
+          .attr("transform", `translate(${lx.toFixed(1)},${ly.toFixed(1)}) rotate(${Math.round(rand() * 360)}) scale(${(2.8 + rand() * 2.4).toFixed(2)})`);
+      }
+    });
+  }
+
+  function drawTree(g, t) {
+    const { x, y, r, kind, c } = t;
+    const tg = g.append("g").attr("class", "tree");
+    const dark = d3.color(c).darker(0.4).formatHex(), light = d3.color(c).brighter(0.6).formatHex();
+    const foot = kind === "bush" ? y + r * 0.78 : y + r * 1.05;
+    tg.append("ellipse").attr("cx", x + r * 0.1).attr("cy", foot).attr("rx", r * (kind === "bush" ? 1.1 : 0.72)).attr("ry", r * 0.15)
+      .attr("fill", "rgba(70, 60, 40, .13)");
+    if (kind !== "bush") {
+      tg.append("rect").attr("x", x - r * 0.11).attr("y", y).attr("width", r * 0.22).attr("height", foot - y).attr("rx", r * 0.08)
+        .attr("fill", t.trunk);
+    }
+    if (kind === "pine") {                                       // three stacked, softened triangles
+      [[1.05, -0.3, 0.95, dark], [0.85, -0.8, 0.85, c], [0.6, -1.25, 0.72, c]].forEach(([w, top, h, fill]) => {
+        const ty = y + r * top;
+        tg.append("path").attr("d", `M${x},${ty}L${x + r * w},${ty + r * h}L${x - r * w},${ty + r * h}Z`)
+          .attr("fill", fill).attr("stroke", fill).attr("stroke-width", r * 0.16).attr("stroke-linejoin", "round");
+      });
+      return;
+    }
+    const lobes = kind === "bush" ? [[-0.6, 0.22, 0.58], [0.6, 0.26, 0.54], [0, 0, 0.8]] : [[-0.52, 0.18, 0.62], [0.52, 0.12, 0.6], [0, 0, 0.88]];
+    lobes.forEach(([dx, dy, rr], i) => tg.append("circle").attr("cx", x + dx * r).attr("cy", y + dy * r).attr("r", rr * r)
+      .attr("fill", i < 2 ? dark : c));
+    tg.append("circle").attr("cx", x - r * 0.28).attr("cy", y - r * 0.3).attr("r", r * 0.36).attr("fill", light).attr("opacity", 0.38);
   }
 
   function indexAtY(y) {
