@@ -1,4 +1,4 @@
-/* Walking-path prototype. Colors: blue = open / survived, orange = closed / ghost. Nothing else in the
+/* Walking-path page. Colors: blue = open / survived, orange = closed / ghost. Nothing else in the
    page uses those two hues, so the walker, path and scenery stay neutral. */
 :root {
   --page: #f6f4ee;

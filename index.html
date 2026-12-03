@@ -2,11 +2,200 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Crowd Cuisine Competition</title>
-  <!-- The project lives in interactive/; send visitors (Live Server, GitHub Pages) straight there. -->
-  <meta http-equiv="refresh" content="0; url=interactive/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Would You Open Next to a Rival?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
+  <link rel="stylesheet" href="walk.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 </head>
-<body>
-  <p>Opening the project… If nothing happens, <a href="interactive/">click here</a>.</p>
+<body data-phase="day">
+<!-- The sky behind everything. The sun crosses it and sets by the ghost street (dusk); the moon crosses it and sets
+     once the ghosts are gone (dawn); a new sun climbs to noon by the chef's shop (day). -->
+<div id="sky" data-phase="day" aria-hidden="true">
+  <div class="day"></div>
+  <div class="dusk"><i class="stars"></i></div>
+  <div class="dawn"></div>
+  <i class="sun"></i><i class="moon"></i>
+</div>
+<div id="world">
+  <svg id="path-layer" aria-hidden="true"></svg>
+  <div id="bubble" aria-hidden="true"><span></span></div>
+
+  <div class="content">
+    <!-- Trailhead: the hook -->
+    <header class="station trailhead" id="start" data-side="center" data-title="Start">
+      <div class="kicker">DSC 106 Final Project</div>
+      <div class="byline">By Chu Pei, Samuel Yu, and William Zhang</div>
+      <h1>Would you open your restaurant next to a rival?</h1>
+      <p class="lede">Restaurants of the same cuisine cluster on the same blocks, yet everyone "knows" a competitor next door
+        is bad for business. Walk down the street with our chef and test that idea against the Yelp Open Dataset.</p>
+      <div class="picker">
+        <div class="picker-q">First, what are you cooking?</div>
+        <div class="chips" role="group" aria-label="Choose a cuisine"></div>
+      </div>
+      <div class="scroll-cue">Scroll to start walking ↓</div>
+    </header>
+
+    <!-- Plaza 1: AND -->
+    <section class="station plaza" id="p-guess" data-side="left" data-title="Plaza 1 · Your guess" data-theme="whiteboard">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 1 · And…</div>
+          <h2>Everyone says a rival nearby hurts. How much?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">Take every independent restaurant open on Jan 1, 2016. Of those with no same-cuisine rival listed
+          within 200 m, <b class="first-pt">…</b> were still open in 2022. That's your first point. Draw the rest.</p>
+        <div class="chart"></div>
+        <div class="controls">
+          <button class="btn reveal" disabled>Show me the data</button>
+          <button class="btn secondary reset">Start over</button>
+        </div>
+        <div class="readout"></div>
+      </div>
+    </section>
+
+    <!-- Ghost street: the turn to BUT -->
+    <section class="station street" id="street" data-side="center" data-title="Ghost street">
+      <div class="street-rows"></div>
+    </section>
+
+    <!-- Plaza 2: BUT -->
+    <section class="station plaza" id="p-ghost" data-side="right" data-title="Plaza 2 · What's a ghost?" data-theme="awning">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 2 · But…</div>
+          <h2>What's a ghost?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">One storefront, three restaurants over twelve years. Watch how the naive rival count goes wrong.</p>
+        <div class="chart"></div>
+        <p class="caption"></p>
+        <div class="steps">
+          <button class="step-dot" data-step="0" aria-label="Step 1">1</button>
+          <button class="step-dot" data-step="1" aria-label="Step 2">2</button>
+          <button class="step-dot" data-step="2" aria-label="Step 3">3</button>
+          <button class="btn secondary next" style="margin-left:6px">Next →</button>
+        </div>
+        <p class="note">Illustrative example. In the real data, we estimate each restaurant's open years from its first and
+          last Yelp review.</p>
+      </div>
+    </section>
+
+    <!-- Plaza 3: THEREFORE (part 1) -->
+    <section class="station plaza" id="p-bust" data-side="left" data-title="Plaza 3 · Bust the ghosts" data-theme="clipboard">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 3 · Therefore…</div>
+          <h2>Count only rivals that were actually open</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">The same restaurants, counted two ways. Remove the ghosts, then change how far "nearby" reaches.</p>
+        <div class="bust-controls">
+          <button class="btn orange toggle">Remove the ghosts</button>
+          <label class="dist">
+            <span>Nearby means within</span>
+            <input type="range" min="0" max="5" step="1" value="2">
+            <output class="dist-val">200 m</output>
+          </label>
+          <div class="seg" role="group" aria-label="Which restaurants to show">
+            <button type="button" data-scope="all" aria-pressed="true">All cuisines</button>
+            <button type="button" data-scope="mine" aria-pressed="false" hidden></button>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i style="border-color:var(--orange)"></i>Every listing nearby (ghosts included)</span>
+          <span><i style="border-color:var(--blue)"></i>Only rivals open on Jan 1, 2016</span>
+          <span class="lg-guess"><i class="dot"></i>Your guess</span>
+          <span><i class="ci"></i>95% interval</span>
+        </div>
+        <div class="bust-charts">
+          <div class="chart main"></div>
+          <div class="chart side"></div>
+        </div>
+        <div class="readout"></div>
+        <details class="how"><summary>How we counted</summary><div class="how-body"></div></details>
+      </div>
+    </section>
+
+    <!-- Plaza 4: THEREFORE (part 2) -->
+    <section class="station plaza" id="p-lease" data-side="right" data-title="Plaza 4 · Pick a storefront" data-theme="cork">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">Plaza 4 · So what does matter?</div>
+          <h2>Which storefront would you lease?</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="sub">Two real storefronts, two new <span class="cuisine-adj">restaurants</span> moving in. Each listing shows
+          the restaurants that already failed at that address. In each pair, one is still open today and one closed. Pick
+          the one you'd lease, then see which.</p>
+        <div class="lease-top">
+          <div class="pips"></div>
+          <div class="score"></div>
+        </div>
+        <div class="lease-body"></div>
+      </div>
+    </section>
+
+    <!-- End plaza: the takeaway -->
+    <section class="station plaza end" id="p-end" data-side="center" data-title="Takeaway" data-theme="menu">
+      <div class="plaza-head">
+        <div>
+          <div class="kicker">The end of the street</div>
+          <h2>Pick the address, not the neighbors</h2>
+        </div>
+        <button class="fs-btn" title="Full screen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button>
+      </div>
+      <div class="stage">
+        <p class="headline"></p>
+        <div class="chart"></div>
+        <p class="chart-key">Bars: survival lost, in percentage points. Thin lines: 95% intervals. Hover a bar for the exact numbers.</p>
+        <div class="end-text"></div>
+        <div class="controls">
+          <button class="btn secondary again">Walk it again ↑</button>
+        </div>
+        <div class="video-slot">Demo video goes here (YouTube embed, 2 minutes max)</div>
+      </div>
+    </section>
+
+    <footer class="notes">
+      Source: Yelp Open Dataset (Jan 2022 snapshot). Independent restaurant = name with fewer than 5 locations in the data.
+      Rival = same primary cuisine within the chosen distance. Survival = still open in Jan 2022. Rival numbers: the 13,189
+      independents open on Jan 1, 2016. Storefront numbers: the 11,461 independents that opened 2012–2017. Open years are
+      estimated from first and last reviews. These are correlations, not causal effects.
+    </footer>
+  </div>
+</div>
+
+<nav id="minimap" aria-label="Jump to a stop on the path"></nav>
+
+<div id="fs-overlay" hidden role="dialog" aria-modal="true" aria-label="Full-screen view">
+  <div class="fs-frame">
+    <div class="fs-bar">
+      <div class="fs-title"></div>
+      <button class="btn secondary fs-close">Close ✕</button>
+    </div>
+    <div class="fs-body"></div>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/rates.js"></script>
+<script src="js/ghost.js"></script>
+<script src="js/lease.js"></script>
+<script src="js/street.js"></script>
+<script src="js/end.js"></script>
+<script src="js/walk.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

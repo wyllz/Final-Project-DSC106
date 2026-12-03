@@ -1,7 +1,8 @@
-"""Static copies of the walking-path page's charts (prototype/), for the write-up, slides and the video.
+"""Static copies of the walking-path page's charts (index.html at the repo's top level), for the write-up, slides
+and the video.
 
 Usage (from "dsc106 final proposal/", after export_walk_data.py):
-  python3 analysis/make_charts.py ../prototype/data/walk.json figures/prototype
+  python3 analysis/make_charts.py ../data/walk.json figures/prototype
 
 Every number comes from walk.json, the same file the page loads, so these figures always match the page.
 One figure per stop on the walk:
@@ -31,7 +32,7 @@ rivals, lease = walk["rivals"], walk["lease"]
 YEAR, LABELS = rivals["year"], rivals["bins"]                      # 2016; "0", "1", "2", "3+"
 A200 = rivals["all"]["200"]
 
-# ---- the page's colors (prototype/js/core.js) and rules (prototype/js/rates.js) ----
+# ---- the page's colors (js/core.js) and rules (js/rates.js) ----
 SURFACE = "#fcfcfb"; INK = "#0b0b0b"; INK2 = "#52514e"; MUTED = "#6f6c66"; GRID = "#e1e0d9"; AXIS = "#c3c2b7"
 BLUE = "#2a78d6"                                   # rivals that were really open / still open
 ORANGE = "#eb6834"                                 # every listing, ghosts included / closed

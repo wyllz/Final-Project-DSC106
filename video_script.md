@@ -24,9 +24,8 @@ reads Plazas 1–3, and Speaker C reads Plaza 4, the hardest parts and the takea
 
 ## Before you record
 
-- [ ] Record the **published GitHub Pages site**, not localhost, so the real URL shows in the address bar. The repo
-      root still redirects to `interactive/` (the old draft), so either push and record at `…/prototype/`, or move the
-      prototype to the top level first.
+- [ ] Record the **published GitHub Pages site**, not localhost, so the real URL shows in the address bar:
+      https://wyllz.github.io/Final-Project-DSC106/ (the walking-path page is now the repo's top-level `index.html`).
 - [ ] Use a 1920×1080 screen recording with the browser in full screen. Hide the bookmarks bar and extensions, and set
       the page zoom to 110–125% so the chart text is readable on YouTube.
 - [ ] Reload the page right before recording. It always starts at the top with a fresh game.
@@ -125,4 +124,4 @@ the heading **"Pick the address, not the neighbors."**
 - [ ] Check the final length is **under 2:00** on YouTube itself.
 - [ ] Upload as **Public**. Title: *"Would You Open Next to a Rival? | DSC 106 Final Project"*. Put the page URL and
       the team names in the description.
-- [ ] Paste the YouTube link into the end plaza's video slot (`.video-slot` in `prototype/index.html`).
+- [ ] Paste the YouTube link into the end plaza's video slot (`.video-slot` in `index.html`).

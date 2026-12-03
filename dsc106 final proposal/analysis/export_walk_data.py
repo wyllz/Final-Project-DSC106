@@ -1,12 +1,12 @@
-"""Export the data for the walking-path page (prototype/) as one small JSON file.
+"""Export the data for the walking-path page (index.html at the repo's top level) as one small JSON file.
 
 Usage (from "dsc106 final proposal/"):
-  python3 analysis/export_walk_data.py data/restaurants.csv ../prototype/data
+  python3 analysis/export_walk_data.py data/restaurants.csv ../data
 
 The whole pipeline, in order:
   1. analysis/review_spans.py    Yelp review file  -> data/business_review_spans.csv (first/last review per business)
   2. analysis/build_rivals.py    Yelp business file + spans -> data/restaurants.csv (rival counts, storefront history)
-  3. analysis/export_walk_data.py  (this file)  data/restaurants.csv -> ../prototype/data/walk.json (what the page loads)
+  3. analysis/export_walk_data.py  (this file)  data/restaurants.csv -> ../data/walk.json (what the page loads)
   4. analysis/make_charts.py     walk.json -> figures/prototype/*.png (static copies of the page's charts)
 
 Writes walk.json:

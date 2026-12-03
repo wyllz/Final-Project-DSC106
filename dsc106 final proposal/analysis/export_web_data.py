@@ -1,6 +1,6 @@
 """Export small JSON files for the two D3 interactives.
 
-LEGACY: this feeds the first draft in interactive/ only. The walking-path page (prototype/) loads walk.json from
+LEGACY: this feeds the first draft in interactive/ only. The walking-path page (index.html at the top level) loads walk.json from
 export_walk_data.py instead, which differs on purpose: both rival counts use the same restaurants (open on Jan 1,
 2016) and bins 0/1/2/3+, every gap has a 95% interval, and lease rounds skip same-name relistings.
 
