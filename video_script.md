@@ -124,4 +124,4 @@ the heading **"Pick the address, not the neighbors."**
 - [ ] Check the final length is **under 2:00** on YouTube itself.
 - [ ] Upload as **Public**. Title: *"Would You Open Next to a Rival? | DSC 106 Final Project"*. Put the page URL and
       the team names in the description.
-- [ ] Paste the YouTube link into the end plaza's video slot (`.video-slot` in `index.html`).
+- [x] Paste the YouTube link into the end plaza's video slot (`.video-slot` in `index.html`).
