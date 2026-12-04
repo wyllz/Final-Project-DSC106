@@ -1,13 +1,13 @@
 /* Walking-path page. Colors: blue = open / survived, orange = closed / ghost. Nothing else in the
    page uses those two hues, so the walker, path and scenery stay neutral. */
 :root {
-  --page: #f6f4ee;
-  --surface: #fcfcfb;
-  --surface-2: #f3f2ee;
+  --page: #ffffff;
+  --surface: #989898;
+  --surface-2: #ffffff;
   --ink: #0b0b0b;
   --ink2: #52514e;
   --muted: #6f6c66;
-  --grid: #e1e0d9;
+  --grid: #6c5f00;
   --axis: #c3c2b7;
   --blue: #2a78d6;
   --blue-soft: #cde2fb;
